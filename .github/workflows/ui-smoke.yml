@@ -1,0 +1,39 @@
+name: UI smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "recommenda/web/**"
+      - "recommenda/api.py"
+      - "scripts/browser_smoke.py"
+      - ".github/workflows/ui-smoke.yml"
+permissions:
+  contents: read
+jobs:
+  browser:
+    if: github.event.repository.private == false || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install ".[dev]" playwright
+      - run: python -m playwright install --with-deps chromium
+      - name: Browser check
+        run: |
+          python -m recommenda demo
+          python -m recommenda serve --port 8765 > /tmp/recommenda.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8765/api/health | grep -q ready; then break; fi
+            sleep 1
+          done
+          python scripts/browser_smoke.py

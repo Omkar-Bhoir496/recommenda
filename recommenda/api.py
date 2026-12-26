@@ -2,6 +2,7 @@
 from __future__ import annotations
 import os
 import time
+from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -55,10 +56,16 @@ def create_app(artifact_dir: Path | None = None, db_path: Path | None = None, bu
     @app.get("/api/overview")
     def overview():
         engine, report = state()
+        profiles = []
+        for user in engine.users[:100]:
+            history, _ = engine.history(user)
+            interests = Counter(str(engine.categories[i]) for i in history)
+            profiles.append({"id": user, "interactions": len(engine.seen.get(user, [])),
+                             "positive_interactions": int(len(history)),
+                             "interests": [category for category, _ in interests.most_common(2)]})
         return {"dataset": report["dataset"], "split": report["split"], "version": report["model_version"],
                 "ranker": report["ranker"], "categories": sorted(set(engine.categories.tolist())),
-                "users": [{"id": u, "interactions": len(engine.seen.get(u, []))}
-                          for u in engine.users[:100]]}
+                "users": profiles}
 
     @app.get("/api/monitoring")
     def monitoring():

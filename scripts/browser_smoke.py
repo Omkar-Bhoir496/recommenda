@@ -4,13 +4,19 @@ from playwright.sync_api import sync_playwright
 
 url=os.environ.get("RECOMMENDA_URL","http://127.0.0.1:8765")
 with sync_playwright() as p:
-    browser=p.chromium.launch()
+    browser=p.chromium.launch(executable_path=os.environ.get('RECOMMENDA_CHROMIUM') or None)
     page=browser.new_page(viewport={"width":1440,"height":900})
     errors=[]
     page.on("pageerror",lambda exc:errors.append(str(exc)))
     page.goto(url)
     page.wait_for_selector("#rec-grid .product")
     assert page.locator("#rec-grid .product").count()==12
+    assert page.locator("#profile option").nth(1).text_content().startswith("Shopper 01")
+    page.locator("#profile").select_option(index=1)
+    page.wait_for_function("document.getElementById('profile-detail').textContent.includes('Historical dataset shopper')")
+    assert "positive signal" in page.locator("#profile-detail").text_content()
+    page.locator("#profile").select_option("guest")
+    page.wait_for_function("document.getElementById('metric-history').textContent === '0'")
     with page.expect_response(lambda r:"/api/feedback" in r.url and r.request.method=="POST"):
         page.locator("#rec-grid .action.like").first.click()
     page.wait_for_function("document.getElementById('metric-history').textContent === '1'")

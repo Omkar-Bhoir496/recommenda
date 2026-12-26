@@ -38,6 +38,16 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/recommendations/u?method=bad").status_code,422)
         self.assertEqual(self.client.post("/api/feedback",json={"user_id":"u","item_id":"fake","action":"like"}).status_code,404)
 
+    def test_overview_profiles_have_history_summaries(self):
+        profiles = self.client.get("/api/overview").json()["users"]
+        self.assertTrue(profiles)
+        for profile in profiles:
+            history, _ = self.bundle["engine"].history(profile["id"])
+            self.assertEqual(profile["positive_interactions"], len(history))
+            self.assertGreaterEqual(profile["interactions"], profile["positive_interactions"])
+            self.assertLessEqual(len(profile["interests"]), 2)
+            self.assertTrue(set(profile["interests"]).issubset(set(self.bundle["engine"].categories[history])))
+
     def test_live_feedback_and_persistence(self):
         uid="fresh-shopper"
         first=self.client.get(f"/api/recommendations/{uid}").json()

@@ -62,18 +62,36 @@ async function loadBenchmark(){
   const split=$("split-bar"),labels=$("split-labels");split.replaceChildren();labels.replaceChildren();for(const [name,n] of [["Train",b.split.train_events],["Validation",b.split.validation_events],["Test",b.split.test_events]]){const part=node("span");part.style.width=100*n/d.events+"%";split.append(part);labels.append(node("span",name+" "+n.toLocaleString()));}
   const results=$("results");results.replaceChildren();const best=Math.max(...Object.values(b.models).map(v=>v.ndcg||0));for(const [m,v] of Object.entries(b.models)){const tr=node("tr",undefined,v.ndcg===best?"best-row":"");tr.append(node("td",names[m]));for(const k of ["ndcg","recall","precision","map","hit_rate","catalog_coverage"])tr.append(node("td",fmt(v[k])));results.append(tr);}
   const selected=b.ranker.selected||"pairwise",validation=b.ranker.validation_ndcg||{};
-  elText("ranker-status","Selected: "+selected+". "+(Object.keys(validation).length?"Validation NDCG: "+Object.entries(validation).map(([m,v])=>m+" "+fmt(v)).join(" · ")+". ":"")+"Test labels remain untouched during model selection. Catalog target coverage: "+(b.catalog_target_coverage===null||b.catalog_target_coverage===undefined?"—":(100*b.catalog_target_coverage).toFixed(1)+"%")+".");
+  const warm=b.segments?.warm?.users, cold=b.segments?.cold?.users;
+  const compared=b.ranked_vs_popularity_ndcg?.mean_difference;
+  const comparison=typeof compared==="number" ? (" Test NDCG difference from popularity: "+(compared>0?"+":"")+fmt(compared,6)+".") : "";
+  const segments=typeof warm==="number"&&typeof cold==="number" ? " Evaluated shoppers: "+warm+" warm, "+cold+" cold-start." : "";
+  const recall=b.candidate_recall_by_segment;
+  const recallText=recall ? " Candidate recall: warm "+(typeof recall.warm==="number"?(100*recall.warm).toFixed(1)+"%":"—")+", cold "+(typeof recall.cold==="number"?(100*recall.cold).toFixed(1)+"%":"—")+"." : "";
+  elText("ranker-status","Selected on validation: "+selected+". "+(Object.keys(validation).length?"Validation NDCG: "+Object.entries(validation).map(([m,v])=>m+" "+fmt(v,5)).join(" · ")+". ":"")+"Catalog target coverage: "+(b.catalog_target_coverage===null||b.catalog_target_coverage===undefined?"—":(100*b.catalog_target_coverage).toFixed(1)+"%")+"."+segments+recallText+comparison);
   drawBars();
   }catch(e){notice(e.message,"error")}
 }
 async function initialize(){
   try{overview=await api("/api/overview");elText("version","Model "+overview.version);elText("data-pill",overview.dataset.source.kind==="synthetic_demo"?"Synthetic demo":"Real-data sample");
-  for(const u of overview.users){const opt=node("option",u.id+" · "+u.interactions+" interactions");opt.value=u.id;$("profile").append(opt);}
+  for(const [index,u] of overview.users.entries()){
+    const opt=node("option","Shopper "+String(index+1).padStart(2,"0")+" · "+u.interactions+" "+(u.interactions===1?"interaction":"interactions"));
+    opt.value=u.id;$("profile").append(opt);
+  }
+  describeProfile();
   for(const category of overview.categories){const opt=node("option",category);opt.value=category;$("category").append(opt);}
   await loadRecs();
   }catch(e){elText("data-pill","Model unavailable");notice(e.message,"error")}
 }
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>show(b.dataset.tab));document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>show(b.dataset.go));
-$("profile").onchange=()=>{profileId=$("profile").value==="guest"?guest:$("profile").value;elText("profile-detail",profileId===guest?"Your local guest profile":"Historical shopper profile");notice("");if(!$("discover").hidden)loadRecs();};
+function describeProfile(){
+  if(profileId===guest){elText("profile-detail","Your own local profile. Like products to personalize it.");return;}
+  const shopper=overview?.users.find(u=>u.id===profileId);
+  const signals=shopper?.positive_interactions;
+  const interests=shopper?.interests||[];
+  elText("profile-detail", "Historical dataset shopper"+(signals===undefined?"":" · "+signals+" positive "+(signals===1?"signal":"signals"))+
+    (interests.length?" · Interests: "+interests.join(", "):signals===0?" · No positive history; uses popular picks.":""));
+}
+$("profile").onchange=()=>{profileId=$("profile").value==="guest"?guest:$("profile").value;describeProfile();notice("");if(!$("discover").hidden)loadRecs();};
 $("method").onchange=loadRecs;$("refresh").onclick=loadRecs;$("metric").onchange=drawBars;$("search-form").onsubmit=e=>{e.preventDefault();offset=0;loadCatalog()};$("category").onchange=()=>{offset=0;loadCatalog()};$("previous").onclick=()=>{offset=Math.max(0,offset-limit);loadCatalog()};$("next").onclick=()=>{if(offset+limit<total){offset+=limit;loadCatalog()}};
 initialize();

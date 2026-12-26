@@ -58,7 +58,7 @@ flowchart TD
 | Cold start | Popularity backfill for users with no positive history; content for metadata-only items |
 | Inference | FastAPI, feedback-aware bounded LRU cache, SQLite preferences, aggregate latency and cache telemetry |
 | MLOps | Reproducible seed, data fingerprints, versioned model + JSON report, atomic latest pointer |
-| Quality checks | 25 local unit/integration tests, CI, separate browser/container/full-data verification |
+| Quality checks | 26 local unit/integration tests, CI, separate browser/container/full-data verification |
 | Packaging | Python package, Dockerfile and Compose configuration |
 
 ## Stream Amazon Electronics without downloading the raw archives
@@ -93,7 +93,7 @@ The original local Electronics whole-category sample (132,965 sampled interactio
 before cleansing and 71,417 matching products) showed 8.41% candidate recall,
 57.4% cold-start users among 500 evaluated users, and lower NDCG@10 for the
 learned ranker than popularity (0.010523 vs 0.013125). These are the user's
-reported baseline results, not an independently rerun benchmark of the updated code.
+reported baseline results, not an independently rerun benchmark of the updated code. [Actual development benchmark results](docs/electronics-benchmark.md) record both experiments: candidate recall improved from 8.41% to 14.83% (+76.2% relative), whereas selected-ranker NDCG@10 declined from 0.010523 to 0.008040. Popularity remained the stronger held-out baseline. These results are transparently reported rather than presented as ranking improvements.
 
 The updated engine retrieves popular products in relevant categories and
 popularity-weighted content matches, breaks score ties with popularity, and
