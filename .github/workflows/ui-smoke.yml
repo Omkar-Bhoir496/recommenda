@@ -37,3 +37,13 @@ jobs:
             sleep 1
           done
           python scripts/browser_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-screenshots
+          path: |
+            artifacts/discover-*.png
+            artifacts/catalog-desktop.png
+            artifacts/model-lab-*.png
+          retention-days: 7
+          if-no-files-found: warn

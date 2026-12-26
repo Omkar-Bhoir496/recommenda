@@ -20,9 +20,9 @@ On macOS/Linux, activate with `source .venv/bin/activate`.
 
 Open **http://127.0.0.1:8000**. The synthetic fixture is generated locally, trains in seconds on a suitable CPU, and requires no network access after package installation. Explore:
 
-- **Discover:** compare six approaches, obtain ranked recommendations, and try historical or new-shopper profiles.
+- **Discover:** compare six approaches, obtain ranked recommendations, inspect product details, and try historical or new-shopper profiles. The responsive dashboard has a persistent light/dark theme, data-driven summary cards and preference controls.
 - **Catalog:** search and filter products, like or hide products to update the current user's preferences.
-- **Model lab:** compare offline ranking metrics, catalog coverage, candidate recall, split sizes and inference latency.
+- **Model lab:** compare offline ranking metrics, catalog coverage, candidate recall, warm/cold shopper segments, split sizes, ranker-versus-popularity outcome and inference latency.
 - **API:** interactive OpenAPI docs at http://127.0.0.1:8000/docs.
 
 ## Architecture

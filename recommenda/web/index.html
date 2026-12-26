@@ -1,47 +1,128 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Recommenda | Recommendation studio</title>
-<link rel="stylesheet" href="/static/style.css"></head>
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Recommenda | Recommendation studio</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
 <body>
-<header class="topbar">
-  <a class="brand" href="/" aria-label="Recommenda home"><span class="brandmark">R</span><span>recommenda<span class="brand-dot">.</span></span></a>
-  <nav aria-label="Workspace"><button class="nav active" data-tab="discover">Discover</button><button class="nav" data-tab="catalog">Catalog</button><button class="nav" data-tab="evaluate">Model lab</button></nav>
-  <div id="data-pill" class="pill">Connecting…</div>
-</header>
-<main>
-  <section class="intro">
-    <div><div class="eyebrow"><span class="status-dot"></span> RECOMMENDATION STUDIO</div><h1 id="page-title">Discover your next favorite.</h1><p id="page-subtitle">Explore personalized picks, tune your preferences, and see how the models rank products.</p></div>
-    <div class="profile"><label for="profile">Shopping profile</label><select id="profile"><option value="guest">New shopper</option></select><small id="profile-detail">Choose a historical shopper or like products to build your own profile</small></div>
-  </section>
-  <div id="notice" role="status" class="notice" hidden></div>
-  <section id="discover" class="page">
-    <div class="metrics">
-      <article><span>Model</span><strong id="metric-model">Ranked hybrid</strong><small id="model-detail">Two-stage retrieval + ranking</small></article>
-      <article><span>Preference signals</span><strong id="metric-history">—</strong><small id="history-detail">Your positive interactions</small></article>
-      <article><span>Last request</span><strong id="metric-latency">—</strong><small>Local API inference</small></article>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="/" aria-label="Recommenda home">
+      <span class="brandmark"><span></span><span></span><span></span></span>
+      <span>recommenda<span class="brand-dot">.</span></span>
+    </a>
+    <nav class="navigation" aria-label="Workspace">
+      <button class="nav active" data-tab="discover" aria-current="page"><span class="nav-icon" aria-hidden="true">⌂</span><span>Discover</span></button>
+      <button class="nav" data-tab="catalog"><span class="nav-icon" aria-hidden="true">▦</span><span>Catalog</span></button>
+      <button class="nav" data-tab="evaluate"><span class="nav-icon" aria-hidden="true">▥</span><span>Model lab</span></button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="connection"><span class="status-dot"></span><span id="data-pill">Connecting…</span></div>
+      <a class="api-link" href="/docs">API documentation <span aria-hidden="true">↗</span></a>
+      <span id="version" class="version">Model version —</span>
     </div>
-    <div class="section-heading"><div><h2>Recommended for you</h2><p id="rec-desc">Ordered by predicted relevance, not purchase probability.</p></div>
-      <div class="controls"><label for="method">Model</label><select id="method"><option value="ranked">Selected ranker</option><option value="hybrid">Weighted hybrid</option><option value="collaborative">Collaborative</option><option value="content">Content-based</option><option value="factorization">Matrix factorization</option><option value="popularity">Popularity</option></select><button id="refresh" class="secondary">Refresh</button></div>
-    </div>
-    <div id="rec-grid" class="products" aria-live="polite"></div>
-    <div class="section-heading saved"><div><h2>Your preferences</h2><p>Likes immediately update your profile; hidden products are excluded.</p></div><button class="secondary" data-go="catalog">Explore catalog</button></div>
-    <div id="preferences" class="preference-list"></div>
-  </section>
-  <section id="catalog" class="page" hidden>
-    <div class="section-heading"><div><h2>Browse products</h2><p>Like products to personalize a new shopper profile.</p></div></div>
-    <form id="search-form" class="filterbar"><input id="query" type="search" placeholder="Search product titles or details…" aria-label="Search products"><select id="category" aria-label="Filter category"><option value="">All categories</option></select><button class="primary" type="submit">Search</button></form>
-    <p id="catalog-count" class="muted"></p><div id="catalog-grid" class="products" aria-live="polite"></div>
-    <div class="pagination"><button class="secondary" id="previous">Previous</button><span id="page-number"></span><button class="secondary" id="next">Next</button></div>
-  </section>
-  <section id="evaluate" class="page" hidden>
-    <div class="notice warning" id="benchmark-notice"></div>
-    <div class="metrics lab-metrics"><article><span>Test users</span><strong id="eval-users">—</strong><small>Eligible future positives</small></article><article><span>Candidate recall</span><strong id="eval-candidate">—</strong><small>Before reranking</small></article><article><span>p95 latency</span><strong id="eval-latency">—</strong><small>All method orders / user</small></article></div>
-    <div class="lab-columns"><article class="panel"><div class="section-heading"><div><h2>Model comparison</h2><p>Held-out chronological test set</p></div><select id="metric" aria-label="Metric"><option value="ndcg">NDCG</option><option value="recall">Recall</option><option value="precision">Precision</option><option value="hit_rate">Hit rate</option><option value="map">MAP</option><option value="catalog_coverage">Catalog coverage</option></select></div><div id="bars"></div></article><article class="panel"><h2>Dataset snapshot</h2><p>Training inputs and evaluation protocol</p><dl id="dataset"></dl><h3>Chronological split</h3><div class="split-bar" id="split-bar"></div><div class="split-labels" id="split-labels"></div></article></div>
-    <article class="panel table-panel"><h2>Full metric breakdown</h2><div class="table-scroll"><table><thead><tr><th>Method</th><th>NDCG</th><th>Recall</th><th>Precision</th><th>MAP</th><th>Hit rate</th><th>Coverage</th></tr></thead><tbody id="results"></tbody></table></div></article>
-    <article class="panel"><h2>How the engine works</h2><div class="pipeline"><div><b>1. Retrieve</b><small>Popularity, sparse interaction similarity, TF-IDF and SVD</small></div><span>→</span><div><b>2. Rank</b><small>Validation-selected relevance ordering over the candidate union</small></div><span>→</span><div><b>3. Personalize</b><small>Exclude seen products; incorporate local feedback</small></div></div><p id="ranker-status"></p></article>
-  </section>
-</main>
-<footer><span>Recommenda · Local ML system</span><a href="/docs">API documentation ↗</a><span id="version">Model version —</span></footer>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <div class="page-heading"><h1 id="page-title">Discover</h1><p id="page-subtitle">Explore recommendations and personalize your experience.</p></div>
+      <div class="top-actions">
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch theme">☾</button>
+        <div class="profile">
+          <label for="profile">Shopping profile</label>
+          <select id="profile"><option value="guest">New shopper</option></select>
+          <small id="profile-detail">Choose a historical shopper or like products to build your own profile.</small>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div id="notice" role="status" class="notice" hidden></div>
+      <section id="discover" class="page">
+        <article class="hero">
+          <div class="hero-copy">
+            <div class="hero-kicker"><span class="hero-dot"></span><span id="hero-status">Personalized discovery</span></div>
+            <h2 id="hero-title">Find your next favorite.</h2>
+            <p id="hero-description">Build a shopping profile with likes, or explore recommendations based on a historical shopper.</p>
+            <button class="hero-button" data-go="catalog">Explore catalog <span aria-hidden="true">→</span></button>
+          </div>
+          <div class="hero-insights" aria-label="Dataset overview">
+            <div class="hero-insight"><span class="mini-icon" aria-hidden="true">▦</span><div><small>Available products</small><strong id="hero-products">—</strong></div></div>
+            <div class="hero-insight"><span class="mini-icon" aria-hidden="true">●</span><div><small>Sampled users</small><strong id="hero-users">—</strong></div></div>
+            <div class="hero-insight"><span class="mini-icon" aria-hidden="true">↗</span><div><small>Sampled interactions</small><strong id="hero-events">—</strong></div></div>
+          </div>
+        </article>
+
+        <div class="metrics">
+          <article><div class="metric-label"><span>Recommendation model</span><span class="metric-icon" aria-hidden="true">↗</span></div><strong id="metric-model">—</strong><small id="model-detail">Two-stage retrieval and ranking</small></article>
+          <article><div class="metric-label"><span>Preference signals</span><span class="metric-icon" aria-hidden="true">♡</span></div><strong id="metric-history">—</strong><small id="history-detail">Your positive interactions</small></article>
+          <article><div class="metric-label"><span>Last request</span><span class="metric-icon" aria-hidden="true">⏱</span></div><strong id="metric-latency">—</strong><small>Local API inference</small></article>
+        </div>
+
+        <div class="section-heading rec-heading">
+          <div><h2>Recommended for you</h2><p id="rec-desc">Ordered by predicted relevance, not purchase probability.</p></div>
+          <div class="controls"><label for="method">Model</label>
+            <select id="method"><option value="ranked">Selected ranker</option><option value="hybrid">Weighted hybrid</option><option value="collaborative">Collaborative</option><option value="content">Content-based</option><option value="factorization">Matrix factorization</option><option value="popularity">Popularity</option></select>
+            <button id="refresh" class="secondary" type="button" title="Refresh recommendations"><span aria-hidden="true">↻</span> Refresh</button>
+          </div>
+        </div>
+        <div id="rec-grid" class="products" aria-live="polite"></div>
+
+        <article class="panel preferences-panel">
+          <div class="section-heading saved"><div><h2>Your preferences</h2><p>Likes improve personalization. Hidden products are excluded.</p></div><button class="secondary" data-go="catalog">Add preferences →</button></div>
+          <div class="preference-totals"><span><b id="liked-count">0</b> liked</span><span><b id="hidden-count">0</b> hidden</span></div>
+          <div id="preferences" class="preference-list"></div>
+        </article>
+      </section>
+
+      <section id="catalog" class="page" hidden>
+        <div class="catalog-intro panel">
+          <div class="section-heading"><div><h2>Browse the product catalog</h2><p>Search real dataset products and like or hide them to personalize recommendations.</p></div></div>
+          <form id="search-form" class="filterbar">
+            <div class="search-field"><span aria-hidden="true">⌕</span><input id="query" type="search" placeholder="Search by product name or details" aria-label="Search products"></div>
+            <select id="category" aria-label="Filter category"><option value="">All categories</option></select>
+            <button class="primary" type="submit">Search</button>
+            <button class="secondary" id="reset-filters" type="button">Reset</button>
+          </form>
+        </div>
+        <div class="catalog-toolbar"><p id="catalog-count" class="muted"></p><span id="catalog-note" class="muted"></span></div>
+        <div id="catalog-grid" class="products" aria-live="polite"></div>
+        <div class="pagination"><button class="secondary" id="previous">← Previous</button><span id="page-number">Page 1</span><button class="secondary" id="next">Next →</button></div>
+      </section>
+
+      <section id="evaluate" class="page" hidden>
+        <div class="notice warning" id="benchmark-notice"></div>
+        <div class="metrics lab-metrics">
+          <article><div class="metric-label"><span>Evaluated users</span><span class="metric-icon" aria-hidden="true">●</span></div><strong id="eval-users">—</strong><small>Eligible future positives</small></article>
+          <article><div class="metric-label"><span>Candidate recall</span><span class="metric-icon" aria-hidden="true">◎</span></div><strong id="eval-candidate">—</strong><small>Before reranking</small></article>
+          <article><div class="metric-label"><span>p95 latency</span><span class="metric-icon" aria-hidden="true">⏱</span></div><strong id="eval-latency">—</strong><small>All method orders per user</small></article>
+          <article><div class="metric-label"><span>Catalog target coverage</span><span class="metric-icon" aria-hidden="true">▦</span></div><strong id="eval-coverage">—</strong><small>Available future targets</small></article>
+        </div>
+        <div class="lab-columns">
+          <article class="panel chart-panel"><div class="section-heading"><div><h2>Model comparison</h2><p>Chronological test metrics</p></div><select id="metric" aria-label="Metric"><option value="ndcg">NDCG</option><option value="recall">Recall</option><option value="precision">Precision</option><option value="hit_rate">Hit rate</option><option value="map">MAP</option><option value="catalog_coverage">Catalog coverage</option></select></div><div class="chart-key"><span class="legend-dot"></span> Highest measured metric</div><div id="bars"></div><div class="chart-foot" id="chart-annotation"></div></article>
+          <article class="panel dataset-panel"><h2>Dataset snapshot</h2><p>Training inputs and evaluation protocol</p><dl id="dataset"></dl><h3>Chronological split</h3><div class="split-bar" id="split-bar"></div><div class="split-labels" id="split-labels"></div></article>
+        </div>
+        <div class="lab-columns diagnostics">
+          <article class="panel"><h2>Shopper segments</h2><p>Warm profiles have positive history; cold profiles use popularity.</p><div class="segment-bar" id="segment-bar"></div><div id="segment-detail" class="segment-detail"></div></article>
+          <article class="panel"><h2>Ranking outcome</h2><p>Selected using validation; compared on the test period.</p><div class="outcome" id="ranking-outcome"></div><p id="outcome-detail" class="outcome-detail"></p></article>
+        </div>
+        <article class="panel table-panel"><h2>Full metric breakdown</h2><div class="table-scroll"><table><thead><tr><th>Method</th><th>NDCG</th><th>Recall</th><th>Precision</th><th>MAP</th><th>Hit rate</th><th>Coverage</th></tr></thead><tbody id="results"></tbody></table></div></article>
+        <article class="panel pipeline-panel"><h2>How the engine works</h2><div class="pipeline"><div><span class="step-number">1</span><b>Retrieve</b><small>Popularity, sparse collaborative filtering, TF-IDF and SVD</small></div><span class="pipeline-arrow">→</span><div><span class="step-number">2</span><b>Rank</b><small>Validation-selected relevance ordering over the candidate union</small></div><span class="pipeline-arrow">→</span><div><span class="step-number">3</span><b>Personalize</b><small>Exclude seen products and incorporate local feedback</small></div></div><p id="ranker-status"></p></article>
+      </section>
+    </main>
+    <footer><span>Recommenda</span><span>Local recommendation system</span></footer>
+  </div>
+</div>
+
+<dialog id="product-dialog" class="product-dialog" aria-labelledby="detail-title">
+  <div class="dialog-top"><span class="detail-caption" id="detail-category"></span><button id="close-detail" class="secondary icon-button" type="button" aria-label="Close product details">×</button></div>
+  <div class="dialog-body">
+    <div id="detail-visual" class="detail-visual"></div>
+    <div class="detail-content"><h2 id="detail-title"></h2><p id="detail-description"></p><strong id="detail-price" class="detail-price"></strong><div id="detail-reason" class="reason"></div><div id="detail-signals" class="detail-signals"></div></div>
+  </div>
+  <div class="dialog-actions"><button class="primary" id="detail-like" type="button">♡ Like product</button><button id="detail-hide" class="secondary" type="button">Hide product</button></div>
+</dialog>
 <script src="/static/app.js" defer></script>
-</body></html>
+</body>
+</html>
