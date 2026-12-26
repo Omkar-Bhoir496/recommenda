@@ -3,9 +3,32 @@ import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 from recommenda.data import load_data
-from recommenda.hf_ingest import ingest_parquet_shards
+from recommenda.hf_ingest import ingest_parquet_shards, _resolve_shards, PARQUET_FALLBACK_REVISION
+
+
+class HFRevisionTests(unittest.TestCase):
+    def test_main_missing_review_parquet_uses_matching_older_snapshot(self):
+        class API:
+            def dataset_info(self, repo, revision):
+                return SimpleNamespace(sha="new-main" if revision == "main" else revision)
+
+            def list_repo_files(self, repo, repo_type, revision):
+                metadata = ["raw_meta_Electronics/full-00000-of-00010.parquet"]
+                if revision == "new-main":
+                    return metadata + ["raw/review_categories/Electronics.jsonl"]
+                if revision == PARQUET_FALLBACK_REVISION:
+                    return metadata + ["raw_review_Electronics/full-00000-of-00034.parquet"]
+                return []
+
+        sha, reviews, metadata = _resolve_shards(API(), "Electronics", "main")
+        self.assertEqual(sha, PARQUET_FALLBACK_REVISION)
+        self.assertEqual(len(reviews), 1)
+        self.assertEqual(len(metadata), 1)
+        with self.assertRaisesRegex(ValueError, "No matching"):
+            _resolve_shards(API(), "Electronics", "new-main")
 
 
 @unittest.skipUnless(importlib.util.find_spec("pyarrow"), "Install the hf extra")

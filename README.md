@@ -58,7 +58,7 @@ flowchart TD
 | Cold start | Popularity backfill for users with no positive history; content for metadata-only items |
 | Inference | FastAPI, feedback-aware bounded LRU cache, SQLite preferences, aggregate latency and cache telemetry |
 | MLOps | Reproducible seed, data fingerprints, versioned model + JSON report, atomic latest pointer |
-| Quality checks | 22 local unit/integration tests, CI, separate browser/container/full-data verification |
+| Quality checks | 23 local unit/integration tests, CI, separate browser/container/full-data verification |
 | Packaging | Python package, Dockerfile and Compose configuration |
 
 ## Stream Amazon Electronics without downloading the raw archives
@@ -75,7 +75,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m recommenda serve --artifacts artifacts/electronics-hf-pilot
 ```
 
-Open http://127.0.0.1:8000. The pilot scans two seed-selected review shards and retains approximately 2% of their users. All matching catalog titles, categories and prices are retained; lean mode omits image URLs and long descriptions to reduce transfer. Metadata shards still need scanning. Running the same ingestion command again resumes completed shards (for an unchanged source revision and options). Pin the full revision SHA printed by the command with `--revision SHA` if necessary. This pilot may miss parts of user histories and is not a full-category benchmark.
+Open http://127.0.0.1:8000. The pilot scans two seed-selected review shards and retains approximately 2% of their users. All matching catalog titles, categories and prices are retained; lean mode omits image URLs and long descriptions to reduce transfer. Metadata shards still need scanning. Running the same ingestion command again resumes completed shards (for an unchanged source revision and options). If the current main revision lacks review Parquet shards, the adapter checks a known official historical Parquet snapshot with matching review and metadata files. Explicit revisions are never silently changed. Pin the full revision SHA printed by the command with `--revision SHA` if necessary. This pilot may miss parts of user histories and is not a full-category benchmark.
 
 After the pilot works, run a more defensible whole-category user sample:
 

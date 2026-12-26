@@ -19,6 +19,8 @@ import pandas as pd
 from .data import EVENT_COLUMNS, ITEM_COLUMNS, _text, save_data
 
 REPO = "McAuley-Lab/Amazon-Reviews-2023"
+# Official snapshot containing both Electronics review and metadata Parquet files.
+PARQUET_FALLBACK_REVISION = "758b2e8f09ca2239eeac8fb9cd9ea83d19785f7a"
 REVIEW_FIELDS = ["user_id", "parent_asin", "rating", "timestamp"]
 LEAN_FIELDS = ["parent_asin", "title", "main_category", "categories", "price"]
 RICH_FIELDS = LEAN_FIELDS + ["description", "features", "images"]
@@ -225,6 +227,33 @@ def ingest_parquet_shards(open_file, review_files, metadata_files, out: Path, *,
     return source
 
 
+def _resolve_shards(api, category, revision):
+    """Require matching review and metadata files from one immutable revision.
+
+    Main may contain the original JSONL files but not review Parquet shards.
+    Only try the known official Parquet snapshot when the caller requests main.
+    Explicit revisions are respected as-is, including for checkpoint resumption.
+    """
+    candidates = [revision]
+    if revision == "main":
+        candidates.append(PARQUET_FALLBACK_REVISION)
+    checked = []
+    for candidate in candidates:
+        sha = api.dataset_info(REPO, revision=candidate).sha
+        if not sha:
+            raise RuntimeError(f"Could not resolve Hugging Face revision {candidate}")
+        files = api.list_repo_files(REPO, repo_type="dataset", revision=sha)
+        reviews = sorted(p for p in files if p.startswith(f"raw_review_{category}/") and p.endswith(".parquet"))
+        metadata = sorted(p for p in files if p.startswith(f"raw_meta_{category}/") and p.endswith(".parquet"))
+        if reviews and metadata:
+            if candidate != revision:
+                print(f"Main lacks matching Parquet shards for {category}; using official snapshot {sha}", flush=True)
+            return sha, reviews, metadata
+        checked.append(f"{sha}: {len(reviews)} reviews, {len(metadata)} metadata")
+    raise ValueError(f"No matching Parquet shard pair for {category} ({'; '.join(checked)}). "
+                     "Choose a revision containing both sets, or use ingest-amazon with the official JSONL files.")
+
+
 def ingest_hf(category: str, out: Path, *, user_fraction=.003, review_shards=None,
               seed=42, metadata_mode="lean", revision="main", batch_size=32768):
     try:
@@ -234,14 +263,7 @@ def ingest_hf(category: str, out: Path, *, user_fraction=.003, review_shards=Non
         raise RuntimeError('Install the streaming dependencies: python -m pip install -e ".[hf,rank]"') from exc
     if not category or not all(c.isalnum() or c in "_-" for c in category):
         raise ValueError("Use a standard Amazon category name, e.g. Electronics")
-    api=HfApi()
-    info=api.dataset_info(REPO,revision=revision)
-    sha=info.sha
-    if not sha:
-        raise RuntimeError("Could not resolve Hugging Face repository revision")
-    files=api.list_repo_files(REPO,repo_type="dataset",revision=sha)
-    reviews=[p for p in files if p.startswith(f"raw_review_{category}/") and p.endswith(".parquet")]
-    metadata=[p for p in files if p.startswith(f"raw_meta_{category}/") and p.endswith(".parquet")]
+    sha, reviews, metadata = _resolve_shards(HfApi(), category, revision)
     fs=HfFileSystem()
     def open_file(path):
         # Arrow's seekable input requests byte ranges from HF instead of deliberately
