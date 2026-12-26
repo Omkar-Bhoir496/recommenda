@@ -1,0 +1,32 @@
+name: Amazon review benchmark
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/amazon-benchmark.yml"
+permissions:
+  contents: read
+env:
+  OPENBLAS_NUM_THREADS: "1"
+  OMP_NUM_THREADS: "1"
+jobs:
+  official-category:
+    if: github.event.repository.private == false || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install ".[rank]"
+      - name: Download official Digital Music and train
+        run: python scripts/amazon_benchmark.py --category Digital_Music --lambdamart
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amazon-digital-music-benchmark
+          path: artifacts/amazon-release-report.json
+          retention-days: 7
+          if-no-files-found: error

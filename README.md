@@ -75,6 +75,16 @@ python -m recommenda serve --artifacts artifacts/amazon
 
 A hard event cap stops the file scan early: this can bias the sample by file ordering. For a more defensible benchmark, remove `--max-events` and lower the user fraction as needed; it scans the whole review file and retains sampled users' histories. Metadata loading scans the file and keeps matching product IDs. Adjust based on measured memory and runtime. An overly sparse sample may not yield enough validation pairs; the ranker then explicitly falls back to the weighted hybrid.
 
+For an automated real Amazon benchmark with a smaller full category:
+
+```powershell
+python -m pip install -e ".[rank]"
+python scripts/amazon_benchmark.py --category Digital_Music --lambdamart
+python -m recommenda serve --artifacts data/amazon-release/artifacts
+```
+
+The script records both official compressed-file hashes, category and sampling settings, then exports only aggregate metrics. Digital Music is a tractable Amazon category, **not Electronics**; review data is often sparse and a high cold-start share is expected. Electronics is also supported but its full raw download and training footprint are much larger. The separate Amazon benchmark workflow runs only automatically on public repositories when its workflow file changes.
+
 Normalized `events.csv`: `user_id,item_id,rating,timestamp` (Unix seconds).
 Normalized `items.csv`: `item_id,title,category,description,price,image_url`.
 A custom dataset with these columns also works with `train --data <directory>`.
