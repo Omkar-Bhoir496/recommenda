@@ -1,0 +1,229 @@
+{
+  "k": 10,
+  "eligible_users": 6,
+  "evaluated_users": 6,
+  "target_users": 7,
+  "target_positives": 161,
+  "eligible_target_positives": 37,
+  "catalog_target_coverage": 0.229814,
+  "ranked_vs_popularity_ndcg": {
+    "mean_difference": 0.0,
+    "percentile_95_ci": [
+      0.0,
+      0.0
+    ],
+    "method": "paired nonparametric bootstrap (500 resamples, evaluated users)"
+  },
+  "out_of_catalog_positives_all_users": 124,
+  "candidate_recall": 0.291414,
+  "latency_ms_all_methods": {
+    "p50": 0.106,
+    "p95": 0.123
+  },
+  "models": {
+    "popularity": {
+      "precision": 0.066667,
+      "recall": 0.092929,
+      "ndcg": 0.068376,
+      "map": 0.020231,
+      "hit_rate": 0.5,
+      "catalog_coverage": 0.046948,
+      "recall_including_unavailable_targets": 0.019965,
+      "novelty_bits": 6.859591,
+      "category_diversity": 0.1
+    },
+    "collaborative": {
+      "precision": 0.066667,
+      "recall": 0.092929,
+      "ndcg": 0.068376,
+      "map": 0.020231,
+      "hit_rate": 0.5,
+      "catalog_coverage": 0.046948,
+      "recall_including_unavailable_targets": 0.019965,
+      "novelty_bits": 6.859591,
+      "category_diversity": 0.1
+    },
+    "content": {
+      "precision": 0.066667,
+      "recall": 0.092929,
+      "ndcg": 0.068376,
+      "map": 0.020231,
+      "hit_rate": 0.5,
+      "catalog_coverage": 0.046948,
+      "recall_including_unavailable_targets": 0.019965,
+      "novelty_bits": 6.859591,
+      "category_diversity": 0.1
+    },
+    "factorization": {
+      "precision": 0.066667,
+      "recall": 0.092929,
+      "ndcg": 0.068376,
+      "map": 0.020231,
+      "hit_rate": 0.5,
+      "catalog_coverage": 0.046948,
+      "recall_including_unavailable_targets": 0.019965,
+      "novelty_bits": 6.859591,
+      "category_diversity": 0.1
+    },
+    "hybrid": {
+      "precision": 0.066667,
+      "recall": 0.092929,
+      "ndcg": 0.068376,
+      "map": 0.020231,
+      "hit_rate": 0.5,
+      "catalog_coverage": 0.046948,
+      "recall_including_unavailable_targets": 0.019965,
+      "novelty_bits": 6.859591,
+      "category_diversity": 0.1
+    },
+    "ranked": {
+      "precision": 0.066667,
+      "recall": 0.092929,
+      "ndcg": 0.068376,
+      "map": 0.020231,
+      "hit_rate": 0.5,
+      "catalog_coverage": 0.046948,
+      "recall_including_unavailable_targets": 0.019965,
+      "novelty_bits": 6.859591,
+      "category_diversity": 0.1
+    }
+  },
+  "segments": {
+    "cold": {
+      "users": 6,
+      "models": {
+        "popularity": {
+          "precision": 0.066667,
+          "recall": 0.092929,
+          "ndcg": 0.068376,
+          "map": 0.020231,
+          "hit_rate": 0.5
+        },
+        "collaborative": {
+          "precision": 0.066667,
+          "recall": 0.092929,
+          "ndcg": 0.068376,
+          "map": 0.020231,
+          "hit_rate": 0.5
+        },
+        "content": {
+          "precision": 0.066667,
+          "recall": 0.092929,
+          "ndcg": 0.068376,
+          "map": 0.020231,
+          "hit_rate": 0.5
+        },
+        "factorization": {
+          "precision": 0.066667,
+          "recall": 0.092929,
+          "ndcg": 0.068376,
+          "map": 0.020231,
+          "hit_rate": 0.5
+        },
+        "hybrid": {
+          "precision": 0.066667,
+          "recall": 0.092929,
+          "ndcg": 0.068376,
+          "map": 0.020231,
+          "hit_rate": 0.5
+        },
+        "ranked": {
+          "precision": 0.066667,
+          "recall": 0.092929,
+          "ndcg": 0.068376,
+          "map": 0.020231,
+          "hit_rate": 0.5
+        }
+      }
+    },
+    "warm": {
+      "users": 0,
+      "models": {
+        "popularity": {},
+        "collaborative": {},
+        "content": {},
+        "factorization": {},
+        "hybrid": {},
+        "ranked": {}
+      }
+    }
+  },
+  "dataset": {
+    "source": {
+      "kind": "uci_online_retail",
+      "source_url": "https://archive.ics.uci.edu/dataset/352/online-retail",
+      "doi": "10.24432/C5BW33",
+      "license": "CC BY 4.0",
+      "attribution": "Daqing Chen (2015), Online Retail, UCI Machine Learning Repository",
+      "input_file": "uci-online-retail-sample.csv",
+      "source_note": "500-row first-day public UCI-derived sample from rkharwar-nv/dataset_analysis; smoke only",
+      "raw_rows": 500,
+      "valid_purchase_rows": 489,
+      "user_fraction": 1.0,
+      "currency": "GBP",
+      "event_type": "completed positive-quantity purchase; rating 5 is an implicit-event encoding",
+      "catalog_scope": "first observed product description and price; historically observed products only",
+      "timezone_assumption": "naive source time interpreted consistently as UTC",
+      "sample_url": "https://github.com/rkharwar-nv/dataset_analysis/blob/main/samples/uci-online-retail-sample.csv",
+      "warning": "500-row first-day derivative sample; ingestion smoke only; not representative benchmark."
+    },
+    "events": 423,
+    "users": 29,
+    "items": 333,
+    "validation_catalog_items": 187,
+    "serving_catalog_items": 213,
+    "positive_events": 423,
+    "density": 0.04380242311276794,
+    "rating_distribution": {
+      "5.0": 423
+    },
+    "category_distribution": {
+      "Retail merchandise": 333
+    },
+    "fingerprints": {
+      "events.csv": "cc4dc7b277b8308a023812dbc3b3d910d53d20723e40cac4e9f3419a63152080",
+      "items.csv": "81a037a52dd5c78786a076172682b017b90af258576271f11b7f0d9b24415efd"
+    }
+  },
+  "split": {
+    "validation_start": 1291199940,
+    "test_start": 1291202460,
+    "train_events": 215,
+    "validation_events": 47,
+    "test_events": 161
+  },
+  "ranker": {
+    "status": "trained",
+    "selected": "pairwise",
+    "selection": "too_few_validation_queries",
+    "fit_queries": 1,
+    "selection_queries": 0,
+    "pairs": 8,
+    "feature_weights": {
+      "popularity": -1.0438095454104956,
+      "collaborative": -0.3732932884571104,
+      "content": 1.1591852167346184,
+      "factorization": -0.0020472980264296895,
+      "category_affinity": 0.0,
+      "history_size": 0.0
+    }
+  },
+  "config": {
+    "seed": 42,
+    "factors": 8,
+    "candidate_k": 30,
+    "threshold": 4.0,
+    "k": 10,
+    "max_eval_users": 100,
+    "max_rank_users": 100,
+    "catalog_policy": "observed",
+    "use_lambdamart": false
+  },
+  "model_version": "5c4f44a7ce79",
+  "code_fingerprint": "6c519c9ff02514705440cfde31b513653e5b60e227dbb47085fe5c41c3135cdb",
+  "created_utc": "2026-12-26T07:05:45.747318+00:00",
+  "runtime": {
+    "python": "3.12.16",
+    "scikit_learn": "1.8.0"
+  }
+}

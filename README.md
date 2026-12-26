@@ -2,7 +2,7 @@
 
 A local-first, two-stage recommendation system for e-commerce. Recommenda combines sparse interaction models and product descriptions, generates a union of candidates, and learns how to rank them from chronologically held-out preference pairs.
 
-**Status:** functional v0.1 prototype. The included benchmark is synthetic; real Amazon benchmark results must be generated before making any performance claims. No paid APIs, GPU or cloud subscription required.
+**Version 1.0 — local-first release.** Six retrieval/serving modes, validation-selected linear/boosted/optional LambdaMART ranking, persistent feedback, bounded serving cache, telemetry, repeatable experiments, and an automated full-data/browser/container verification workflow. The included synthetic and 500-row retail smoke reports are clearly scoped; publish full-data performance claims only when the genuine benchmark report is verified. No paid API, GPU, or cloud subscription is required.
 
 ## Quick start
 
@@ -54,11 +54,11 @@ flowchart TD
 | Content | TF-IDF unigram/bigram cosine similarity across titles, categories, descriptions |
 | Latent factors | Truncated SVD on weighted sparse user-item interaction matrix, item-factor profile similarity |
 | Hybrid retrieval | Union of top candidates from four independent methods |
-| Ranker | Pairwise logistic regression over popularity, collaborative, content, latent and category signals |
+| Ranker | Validation-selected weighted hybrid, pairwise logistic regression, gradient-boosted comparator and optional LightGBM LambdaMART |
 | Cold start | Popularity backfill for users with no positive history; content for metadata-only items |
-| Inference | FastAPI; local feedback via SQLite |
+| Inference | FastAPI, feedback-aware bounded LRU cache, SQLite preferences, aggregate latency and cache telemetry |
 | MLOps | Reproducible seed, data fingerprints, versioned model + JSON report, atomic latest pointer |
-| Quality checks | unittest integration tests and GitHub Actions configuration |
+| Quality checks | 20 local unit/integration tests, CI, separate browser/container/full-data verification |
 | Packaging | Python package, Dockerfile and Compose configuration |
 
 ## Train on real Amazon Reviews 2023 data
@@ -84,11 +84,11 @@ Amazon citation: Hou et al., *Bridging Language and Items for Retrieval and Reco
 ## Evaluation protocol
 
 1. Validate schemas, deduplicate user/item pairs using the first chronological event, and normalize timestamps.
-2. Split globally into train, validation and test by unique timestamp quantiles, without splitting tied timestamps. Actual event proportions may differ.
+2. Split globally into train, validation and test by unique timestamp quantiles, without splitting tied timestamps. Actual event proportions may differ. By default, each retriever sees only catalog items observed before its cutoff; `--catalog-policy static` is an explicit alternative when a timestamped catalog is known.
 3. Treat ratings at least 4 as positive implicit interactions; low-rated items remain in seen history. Missing interaction ≠ dislike.
-4. Fit retrieval on train only. Train the ranker using observed validation positives vs unobserved retrieved candidates, sampled reproducibly. Do not inject held-out positives into the candidate pool.
-5. Refit retrievers on train + validation for serving. Ranker weights remain fixed. Evaluate on future test positive items not present in the history.
-6. Measure **Precision@K, Recall@K, NDCG@K, MAP@K, Hit Rate@K, catalog coverage and candidate recall** over full eligible catalogs. Report cold/warm user segments, target catalog exclusions and p50/p95 time for computing all six model orders.
+4. Fit retrieval on train only. Build candidate query groups from validation history, train on 75% of those groups, compare weighted hybrid, pairwise and gradient-boosted ranking (optionally LambdaMART) on the other 25%, and select by NDCG@K. Refit the selected learned ranker on all available validation groups. Do not inject held-out positives into the candidate pool.
+5. Refit retrievers on train + validation for test serving. The selection and ranker weights are frozen. Evaluate future test positives not present in history.
+6. Measure **Precision@K, Recall@K, NDCG@K, MAP@K, Hit Rate@K, catalog coverage and candidate recall** over full eligible catalogs. Report cold/warm segments, target catalog coverage, recall including unavailable targets for evaluated users, novelty, category diversity, paired bootstrap NDCG change, and p50/p95 computation latency.
 
 The product catalog is treated as a static snapshot; metadata availability at historical cutoffs cannot be verified. Ranker validation negatives are unobserved items, not confirmed dislikes. The chosen model is not a calibrated purchase-probability estimator. Offline quality is not evidence of live conversion lift. See [design notes](docs/DESIGN.md).
 
@@ -103,7 +103,23 @@ Run `python -m recommenda demo` with the default seed. The stored [demo benchmar
 | Content | 0.1407 | 0.2005 |
 | Latent factors | 0.1360 | 0.1747 |
 | Hybrid | 0.1691 | 0.2178 |
-| Pairwise ranker | 0.2091 | 0.2643 |
+| Validation-selected ranker (hybrid) | 0.1691 | 0.2178 |
+
+## Real purchase benchmark: UCI Online Retail
+
+The [official dataset](https://archive.ics.uci.edu/dataset/352/online-retail) is a separate e-commerce source with more than half a million transaction rows. It is not Amazon Electronics. It contains repeated retail purchases and product descriptions. The adapter removes cancelled invoices, returns, non-merchandise codes, missing customer identifiers and invalid prices, derives positive implicit events, assigns synthetic local profile labels, and retains the first observed product description and price. The source license is CC BY 4.0 (Chen, D. (2015), Online Retail, UCI, DOI [10.24432/C5BW33](https://doi.org/10.24432/C5BW33)).
+
+For a complete reproducible benchmark:
+
+```powershell
+python -m pip install -e ".[retail,rank]"
+python scripts/release_benchmark.py --lambdamart
+python -m recommenda serve --artifacts data/uci-release/artifacts
+```
+
+This script downloads the official workbook (or accepts `--xlsx <path>`), refuses undersized input, records SHA-256 provenance, prepares data and trains/evaluates the system. It exports an aggregate JSON report. The default 1,500 evaluated users and 1,200 validation ranker-query users are reproducible caps; increase them if computing resources permit. A small [real-data ingestion smoke report](docs/retail-smoke-report.json) uses the first 500 transaction rows from a public derived sample. Only six users had eligible test targets; this is explicitly **not** a statistically credible model comparison.
+
+The GitHub **Release verification** workflow runs the full UCI benchmark, Playwright browser smoke and Docker smoke on public repositories when its workflow file changes. For private repositories, it runs only on explicit manual dispatch; check the included Actions allowance before running if you want to avoid charges. The workflow uploads only aggregate data and UI screenshots, never raw purchase/customer data or trained bundles.
 
 ## API
 
@@ -116,6 +132,7 @@ Run `python -m recommenda demo` with the default seed. The stored [demo benchmar
 | `POST /api/feedback` | Like, hide, or clear an item |
 | `GET /api/feedback/guest-123` | Current user preferences |
 | `GET /api/benchmark` | Offline test report |
+| `GET /api/monitoring` | Aggregate request counts, p50/p95 latency and bounded cache statistics |
 
 Example body: `{"user_id":"guest-123","item_id":"P00000","action":"like"}`.
 
@@ -128,17 +145,17 @@ docker compose run --rm app recommenda demo
 docker compose up
 ```
 
-Docker configuration is provided; container execution has not been verified in the development workspace. Local API and model tests were run successfully. The web assets are served by FastAPI; there is no Node build requirement.
+Docker and real-browser execution are covered by the separate release verification workflow; the current local workspace cannot run Chromium or Docker. Check the Actions results for verified status. All 20 local model/API tests passed. The frontend is served by FastAPI; no Node build requirement.
 
 ## Important limitations and next milestones
 
-- The application is designed for **local demonstrations**. Do not expose a user-id-based API publicly without authentication, authorization, rate limits and privacy controls.
+- The application is designed for **local demonstrations**. The local cache (256 entries) keys recommendations by current feedback; monitoring is process-local and does not retain user identifiers. Do not expose a user-id-based API publicly without authentication, authorization, rate limits and privacy controls.
 - Exact catalog scans are appropriate for a bounded subset, not millions of products; benchmark scale before adopting a sparse/ANN index.
-- Synthetic metrics are only functional checks. Real data ingestion, data-quality audit, benchmark and cold-item analysis are the next priority.
+- Synthetic and first-day retail smoke metrics are only functional checks. Use the official full UCI benchmark and/or a genuine Amazon dataset for meaningful performance evidence. Availability and cold item metrics are reported separately.
 - Descriptive reason labels identify recommendation signals, not causal or SHAP explanations.
 - Local feedback changes live preference profiles but does not automatically retrain the model; periodic training is an explicit operation.
 - The candidate union retrieves a bounded number from each method, then the ranker orders that union. The ranker cannot recover items that were never retrieved.
-- This version intentionally uses a transparent pairwise linear ranker instead of requiring LightGBM, and SQLite instead of an external database. These decisions keep the development stack free and reproducible. Compare LambdaMART and ANN retrieval as later experiments, not resume claims.
+- LightGBM is optional; the core can compare transparent pairwise and nonlinear gradient-boosted rankers without it. SQLite and an in-process cache keep the system free and self-contained. ANN retrieval, external model registries, distributed serving and authenticated cloud deployment remain scale-dependent extensions, not claims.
 
 ## Repository structure
 

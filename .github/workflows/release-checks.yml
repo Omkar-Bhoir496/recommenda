@@ -1,0 +1,83 @@
+name: Release verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/release-checks.yml"
+permissions:
+  contents: read
+concurrency:
+  group: release-verification
+  cancel-in-progress: true
+env:
+  OPENBLAS_NUM_THREADS: "1"
+  OMP_NUM_THREADS: "1"
+jobs:
+  retail-benchmark:
+    # Public Actions runners are free; private repos must opt in via manual dispatch.
+    if: github.event.repository.private == false || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install ".[retail,rank]"
+      - name: Train and evaluate full official UCI retail data
+        run: python scripts/release_benchmark.py --lambdamart
+      - name: Upload aggregate metrics only
+        uses: actions/upload-artifact@v4
+        with:
+          name: uci-retail-benchmark
+          path: artifacts/uci-release-report.json
+          retention-days: 7
+          if-no-files-found: error
+  browser:
+    if: github.event.repository.private == false || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install ".[dev]" playwright
+      - run: python -m playwright install --with-deps chromium
+      - name: Full browser smoke
+        run: |
+          python -m recommenda demo
+          python -m recommenda serve --port 8765 > /tmp/recommenda.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8765/api/health | grep -q ready; then break; fi
+            sleep 1
+          done
+          python scripts/browser_smoke.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-screenshots
+          path: artifacts/model-lab-*.png
+          retention-days: 7
+  container:
+    if: github.event.repository.private == false || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Docker build and serve smoke
+        run: |
+          docker compose build
+          docker compose run --rm app recommenda demo --users 80
+          docker compose up -d
+          trap 'docker compose down -v' EXIT
+          for i in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:8000/api/health | grep -q ready; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:8000/api/health | grep -q ready
+          curl --fail --silent http://127.0.0.1:8000/api/recommendations/guest-release | python -c 'import json,sys; r=json.load(sys.stdin); assert r["cold_start"] and r["items"]'

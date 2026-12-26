@@ -28,7 +28,7 @@ function productCard(item, isRec){
   try{const url=new URL(item.image_url);if(url.protocol==="https:"){const img=node("img");img.src=url.href;img.alt=item.title;img.loading="lazy";img.referrerPolicy="no-referrer";img.onerror=()=>img.remove();visual.append(img);}}catch{}
   visual.append(node("span",item.category,"category-tag"));if(isRec)visual.append(node("span","#"+item.rank,"rank-tag"));
   const body=node("div",undefined,"product-body");body.append(node("div",item.title,"product-name"),node("p",item.description||"Product details unavailable","product-desc"));
-  if(item.price!==null)body.append(node("div","$"+item.price.toFixed(2),"price"));
+  if(item.price!==null){const currency=overview?.dataset?.source?.currency||"USD";let price;try{price=new Intl.NumberFormat("en",{style:"currency",currency}).format(item.price);}catch{price=item.price.toFixed(2);}body.append(node("div",price,"price"));}
   if(item.reason)body.append(node("div",item.reason,"reason"));
   const actions=node("div",undefined,"actions");
   for(const [action,label] of [["like","♡ Like"],["hide","Hide"]]){
@@ -46,7 +46,7 @@ function renderPreferences(feedback){
 }
 async function loadRecs(){
   const epoch=++recEpoch,user=profileId,method=$("method").value;try{const d=await api("/api/recommendations/"+encodeURIComponent(user)+"?k=12&method="+method);if(epoch!==recEpoch)return;
-    elText("metric-model",names[d.method]);elText("metric-history",d.history_size.toLocaleString());elText("metric-latency",fmt(d.latency_ms,1)+" ms");elText("model-detail",d.cold_start?"Cold-start popularity fallback":d.method==="ranked"?"Candidate retrieval + learned ordering":"Selected retrieval strategy");elText("history-detail",d.cold_start?"Like catalog items to personalize":"Positive history and local likes");
+    elText("metric-model",names[d.method]);elText("metric-history",d.history_size.toLocaleString());elText("metric-latency",fmt(d.latency_ms,1)+" ms");elText("model-detail",d.cold_start?"Cold-start popularity fallback":d.method==="ranked"?"Validation-selected "+(d.selected_ranker||"ranker"):"Selected retrieval strategy");elText("history-detail",d.cold_start?"Like catalog items to personalize":"Positive history and local likes");
     elText("rec-desc",d.cold_start?"Popular picks for a new shopper. Like a product to personalize.":"Ranked by relevance. Excludes seen, liked and hidden products.");renderItems("rec-grid",d.items,true);renderPreferences(d.feedback);
   }catch(e){if(epoch===recEpoch)notice(e.message,"error")}
 }
@@ -56,12 +56,14 @@ async function loadCatalog(){
 function drawBars(){if(!benchmark)return;const metric=$("metric").value,entries=Object.entries(benchmark.models),max=Math.max(...entries.map(([,v])=>v[metric]||0),.000001);const bars=$("bars");bars.replaceChildren();for(const [m,v] of entries){const row=node("div",undefined,"bar-row"),track=node("div",undefined,"bar-track"),fill=node("div",undefined,"bar-fill"+(v[metric]===max?" best":""));fill.style.width=(v[metric]||0)/max*100+"%";track.append(fill);row.append(node("span",names[m]),track,node("span",fmt(v[metric]),"bar-value"));bars.append(row);}}
 async function loadBenchmark(){
   try{benchmark=await api("/api/benchmark");const b=benchmark,d=b.dataset,synthetic=d.source.kind==="synthetic_demo";
-  elText("benchmark-notice",synthetic?"Synthetic demo results — validate functionality only; not evidence of performance on real Amazon data.":"Offline benchmark on the ingested sample; not a live business-impact measurement.");
+  elText("benchmark-notice",synthetic?"Synthetic demo results — validate functionality only; not evidence of real-world performance.":(d.source.source_note||"Offline benchmark on the ingested sample")+" · Offline results, not a live business-impact measurement.");
   elText("eval-users",b.evaluated_users.toLocaleString());elText("eval-candidate",b.candidate_recall===null?"—":(100*b.candidate_recall).toFixed(1)+"%");elText("eval-latency",fmt(b.latency_ms_all_methods.p95,1)+" ms");
-  const dl=$("dataset");dl.replaceChildren();for(const [label,value] of [["Data source",d.source.kind.replaceAll("_"," ")],["Interactions",d.events],["Users",d.users],["Items",d.items],["Positive events",d.positive_events],["Density",(100*d.density).toFixed(2)+"%"],["Cutoff K",b.k]]){dl.append(node("dt",label),node("dd",typeof value==="number"?value.toLocaleString():value));}
+  const dl=$("dataset");dl.replaceChildren();for(const [label,value] of [["Data source",d.source.kind.replaceAll("_"," ")],["Interactions",d.events],["Users",d.users],["Items",d.items],["Serving catalog",d.serving_catalog_items??d.items],["Positive events",d.positive_events],["Density",(100*d.density).toFixed(2)+"%"],["Cutoff K",b.k]]){dl.append(node("dt",label),node("dd",typeof value==="number"?value.toLocaleString():value));}
   const split=$("split-bar"),labels=$("split-labels");split.replaceChildren();labels.replaceChildren();for(const [name,n] of [["Train",b.split.train_events],["Validation",b.split.validation_events],["Test",b.split.test_events]]){const part=node("span");part.style.width=100*n/d.events+"%";split.append(part);labels.append(node("span",name+" "+n.toLocaleString()));}
   const results=$("results");results.replaceChildren();const best=Math.max(...Object.values(b.models).map(v=>v.ndcg||0));for(const [m,v] of Object.entries(b.models)){const tr=node("tr",undefined,v.ndcg===best?"best-row":"");tr.append(node("td",names[m]));for(const k of ["ndcg","recall","precision","map","hit_rate","catalog_coverage"])tr.append(node("td",fmt(v[k])));results.append(tr);}
-  elText("ranker-status",b.ranker.status==="trained"?"Ranker trained on "+b.ranker.pairs.toLocaleString()+" validation preference pairs. Evaluation uses future held-out positives.":"Ranker unavailable: weighted hybrid fallback.");drawBars();
+  const selected=b.ranker.selected||"pairwise",validation=b.ranker.validation_ndcg||{};
+  elText("ranker-status","Selected: "+selected+". "+(Object.keys(validation).length?"Validation NDCG: "+Object.entries(validation).map(([m,v])=>m+" "+fmt(v)).join(" · ")+". ":"")+"Test labels remain untouched during model selection. Catalog target coverage: "+(b.catalog_target_coverage===null||b.catalog_target_coverage===undefined?"—":(100*b.catalog_target_coverage).toFixed(1)+"%")+".");
+  drawBars();
   }catch(e){notice(e.message,"error")}
 }
 async function initialize(){

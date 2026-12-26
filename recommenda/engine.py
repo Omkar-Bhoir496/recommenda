@@ -63,7 +63,8 @@ class Engine:
         # Implicit confidence distinguishes positive ratings without treating missing as dislike.
         vals = (1. + (positive.rating.to_numpy(dtype=float) - self.threshold) / 2.)
         self.matrix = sparse.csr_matrix((vals, (rows, cols)), shape=(len(self.users), len(self.items)), dtype=np.float32)
-        self.pop = _scale(np.log1p(np.asarray((self.matrix > 0).sum(axis=0)).ravel()))
+        self.positive_counts = np.asarray((self.matrix > 0).sum(axis=0)).ravel()
+        self.pop = _scale(np.log1p(self.positive_counts))
         self.item_vectors = l2_normalize(self.matrix.T.tocsr(), norm="l2", axis=1)
         text = (self.items.title + " " + self.items.category + " " + self.items.category + " " + self.items.description).tolist()
         self.vectorizer = TfidfVectorizer(stop_words="english", ngram_range=(1, 2), max_features=18000, sublinear_tf=True,
@@ -117,11 +118,12 @@ class Engine:
             allowed[list(seen)] = False
         return features, allowed, int(history.size)
 
-    def candidate_batch(self, features, allowed, history_size):
+    def candidate_batch(self, features, allowed, history_size, minimum_k=0):
+        cutoff = max(self.candidate_k, minimum_k)
         if not history_size:
-            ids = _top(features[:, 0], allowed, self.candidate_k)
+            ids = _top(features[:, 0], allowed, cutoff)
         else:
-            lists = [_top(features[:, j], allowed, self.candidate_k) for j in range(4)]
+            lists = [_top(features[:, j], allowed, cutoff) for j in range(4)]
             ids = np.unique(np.concatenate(lists))
         return CandidateBatch(ids, features[ids])
 
@@ -131,10 +133,10 @@ class Engine:
         f, allowed, size = self.feature_matrix(user_id, liked, hidden)
         if not size:
             order = _top(f[:, 0], allowed, k)
-            batch = self.candidate_batch(f, allowed, size)
+            batch = self.candidate_batch(f, allowed, size, minimum_k=k)
             return {m: order for m in METHODS}, batch, f
         orders = {m: _top(f[:, j], allowed, k) for j, m in enumerate(METHODS[:4])}
-        batch = self.candidate_batch(f, allowed, size)
+        batch = self.candidate_batch(f, allowed, size, minimum_k=k)
         hybrid = batch.features @ WEIGHTS
         orders["hybrid"] = batch.indices[np.lexsort((batch.indices, -hybrid))[:k]]
         # Ranker receives only the union of retrieved candidates.
@@ -145,15 +147,27 @@ class Engine:
     def recommend(self, user_id, k=10, method="ranked", liked=(), hidden=()):
         if method not in METHODS:
             raise ValueError(f"Unknown recommendation method {method}")
-        orders, _, f = self.method_orders(user_id, k=k, liked=liked, hidden=hidden)
+        if k < 1:
+            raise ValueError("k must be positive")
+        f, allowed, size = self.feature_matrix(user_id, liked, hidden)
+        if not size or method == "popularity":
+            order = _top(f[:, 0], allowed, k)
+        elif method in METHODS[1:4]:
+            order = _top(f[:, METHODS.index(method)], allowed, k)
+        else:
+            batch = self.candidate_batch(f, allowed, size, minimum_k=k)
+            score = (self.ranker.score(batch.features) if method == "ranked" and self.ranker else batch.features @ WEIGHTS)
+            order = batch.indices[np.lexsort((batch.indices, -score))[:k]]
         history, _ = self.history(user_id, liked, hidden)
         result = []
-        for rank, idx in enumerate(orders[method], 1):
+        for rank, idx in enumerate(order, 1):
             scores = f[idx]
             if not len(history):
                 reason = "Popular with other shoppers"
             elif method == "popularity":
                 reason = "Popular with other shoppers"
+            elif not np.any(scores[1:5]):
+                reason = "Limited personalized evidence; eligible catalog item"
             elif method == "collaborative":
                 reason = "Shoppers with related interests interacted with this item"
             elif method == "content":

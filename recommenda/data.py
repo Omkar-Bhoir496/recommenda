@@ -170,6 +170,6 @@ def ingest_amazon(reviews: Path, metadata: Path, out: Path, user_fraction=1.0, m
                          "description": " ".join(_text(m.get(k)) for k in ("features", "description", "details", "categories")),
                          "price": m.get("price"), "image_url": image})
     save_data(out, pd.DataFrame(rows, columns=EVENT_COLUMNS), pd.DataFrame(products, columns=ITEM_COLUMNS),
-              {"kind": "amazon_reviews_2023", "reviews_file": reviews.name, "metadata_file": metadata.name,
+              {"kind": "amazon_reviews_2023", "currency":"USD", "reviews_file": reviews.name, "metadata_file": metadata.name,
                "user_fraction": user_fraction, "max_events": max_events, "catalog_scope": "items in ingested review sample",
                "assumption": "static metadata is known; no aggregate review data used"})

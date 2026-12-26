@@ -54,6 +54,20 @@ class IntegrationTests(unittest.TestCase):
         self.client.post("/api/feedback",json=payload)
         self.assertTrue(self.client.get(f"/api/recommendations/{uid}").json()["cold_start"])
 
+    def test_bounded_cache_feedback_key_and_telemetry(self):
+        u="cache-guest"
+        before=self.client.get("/api/monitoring").json()
+        a=self.client.get("/api/recommendations/"+u).json()
+        self.client.get("/api/recommendations/"+u)
+        after=self.client.get("/api/monitoring").json()
+        self.assertGreater(after["cache"]["hits"],before["cache"]["hits"])
+        self.assertEqual(after["recommendation_requests"],before["recommendation_requests"]+2)
+        iid=a["items"][0]["item_id"]
+        self.client.post("/api/feedback",json={"user_id":u,"item_id":iid,"action":"hide"})
+        r=self.client.get("/api/recommendations/"+u).json()
+        self.assertNotIn(iid,[i["item_id"] for i in r["items"]])
+        self.assertLessEqual(after["cache"]["current_size"],after["cache"]["max_size"])
+
     def test_missing_artifact(self):
         with TestClient(create_app(artifact_dir=self.root/"missing",db_path=self.root/"empty.sqlite")) as client:
             self.assertEqual(client.get("/api/health").json()["status"],"model_missing")

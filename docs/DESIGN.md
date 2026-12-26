@@ -48,3 +48,36 @@ The artifact directory contains versioned joblib bundles, JSON reports and a lat
 
 ## Resume bullet template — fill with genuine data only
 Built an end-to-end two-stage e-commerce recommender integrating sparse collaborative filtering, TF-IDF, SVD, and a supervised pairwise ranker; evaluated chronological holdout performance using NDCG@10, Recall@10 and candidate recall; served personalized recommendations through FastAPI with persistent feedback and automated tests. Add real dataset size and measured improvements only after running the genuine-data benchmark.
+
+## Version 1.0 release changes
+
+The default observed-catalog policy makes unavailable-at-cutoff targets explicit.
+UCI product descriptions and display prices come from their first observed
+positive purchase. Amazon metadata remains an at-collection-time snapshot; the
+first interaction is a conservative availability proxy, not an actual listing date.
+
+The ranker selector builds complete retrieved query groups from validation only.
+It holds out 25% of validation user groups, assesses hybrid, query-weighted
+pairwise linear, query-weighted gradient-boosted classification, and optionally
+LightGBM LambdaMART. It chooses by held-out validation NDCG and refits the
+selected learned ranker on all validation groups. A hybrid winner is legitimate:
+we do not preferentially claim a learned model when it performs worse on
+validation. Few valid query groups trigger an explicit fallback or pairwise fit
+without a meaningful selection result.
+
+Coverage and novelty: novelty is computed as mean negative log2 smoothed
+training item popularity; category diversity is the number of distinct
+categories divided by recommendation list length. For UCI, category metadata
+is unavailable so its single-category diversity metric is not useful. Recall
+including unavailable targets is reported for evaluated users, while total
+target catalog coverage includes all users. The report includes a paired
+bootstrap interval for the mean NDCG difference from popularity on evaluated
+users. It is an offline descriptive interval, not a causal business claim.
+
+Serving now computes only the chosen method, caches results using a bounded LRU
+key that includes user, K, method and current like/hide sets, and reports
+cumulative request counts and a rolling bounded latency distribution. Cache
+entries are process-local and are discarded when the server restarts. A versioned
+model/run artifact includes input and source-code fingerprints and selection
+configuration; repeated runs do not overwrite previous bundles. The latest
+pointer selects a complete artifact.

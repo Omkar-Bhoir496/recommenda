@@ -12,10 +12,10 @@ import joblib
 import numpy as np
 import pandas as pd
 import sklearn
-from sklearn.exceptions import NotFittedError
 
 from .data import load_data
-from .engine import Engine, PairwiseRanker, FEATURES
+from .engine import Engine
+from .ranking import select_ranker
 from .evaluate import evaluate
 from .split import temporal_split, targets
 
@@ -29,51 +29,54 @@ def _hash_file(path):
 
 
 def train(directory: Path, output: Path, *, seed=42, factors=32, candidate_k=80, k=10,
-          max_eval_users=1000, max_rank_users=1200, threshold=4.):
+          max_eval_users=1000, max_rank_users=1200, threshold=4., catalog_policy="observed", use_lambdamart=False):
     events, items, source = load_data(directory)
     train_events, validation, test, cutoffs = temporal_split(events)
     kwargs = dict(seed=seed, factors=factors, candidate_k=candidate_k, threshold=threshold)
-    train_engine = Engine(**kwargs).fit(train_events, items)
+    if catalog_policy not in ("observed", "static"):
+        raise ValueError("catalog_policy must be observed or static")
+    def available(history):
+        return items[items.item_id.isin(history.item_id.unique())] if catalog_policy == "observed" else items
+    train_engine = Engine(**kwargs).fit(train_events, available(train_events))
     valid_targets = targets(train_events, validation, threshold)
-    ranker = PairwiseRanker(seed=seed)
-    status = "trained"
-    try:
-        ranker.fit(train_engine, valid_targets, max_users=max_rank_users)
-    except NotFittedError:
-        ranker = None
-        status = "hybrid_fallback_no_validation_pairs"
+    ranker, ranker_info = select_ranker(train_engine, valid_targets, seed=seed, max_users=max_rank_users,
+                                        k=k, use_lambdamart=use_lambdamart)
     # Test serving profile sees validation-period history, not test events.
     history = pd.concat([train_events, validation], ignore_index=True)
-    engine = Engine(**kwargs).fit(history, items)
+    engine = Engine(**kwargs).fit(history, available(history))
     engine.ranker = ranker
     report = evaluate(engine, targets(history, test, threshold), k=k, max_users=max_eval_users, seed=seed)
     dataset = {"source": source, "events": len(events), "users": int(events.user_id.nunique()),
-               "items": len(items), "positive_events": int((events.rating >= threshold).sum()),
+               "items": len(items), "validation_catalog_items": len(train_engine.items),
+               "serving_catalog_items": len(engine.items), "positive_events": int((events.rating >= threshold).sum()),
                "density": float(len(events)/(events.user_id.nunique()*len(items))),
                "rating_distribution": {str(k): int(v) for k,v in events.rating.value_counts().sort_index().items()},
                "category_distribution": {str(k): int(v) for k,v in items.category.value_counts().head(15).items()},
                "fingerprints": {p: _hash_file(directory/p) for p in ("events.csv", "items.csv")}}
     output.mkdir(parents=True, exist_ok=True)
-    version = hashlib.sha256(json.dumps({"dataset": dataset["fingerprints"], "config": kwargs,
-                                            "k": k, "max_rank_users": max_rank_users,
-                                            "sklearn": sklearn.__version__}, sort_keys=True).encode()).hexdigest()[:12]
+    code_fingerprint = hashlib.sha256("".join(_hash_file(p) for p in sorted(Path(__file__).parent.glob("*.py"))).encode()).hexdigest()
+    config = {**kwargs, "k": k, "max_eval_users": max_eval_users, "max_rank_users": max_rank_users,
+              "catalog_policy": catalog_policy, "use_lambdamart": use_lambdamart}
+    version = hashlib.sha256(json.dumps({"dataset": dataset["fingerprints"], "config": config,
+                                            "code":code_fingerprint,"ranker":ranker_info["selected"],
+                                            "sklearn": sklearn.__version__},sort_keys=True).encode()).hexdigest()[:12]
     report.update({"dataset": dataset, "split": {**cutoffs, "train_events": len(train_events),
                     "validation_events": len(validation), "test_events": len(test)},
-                   "ranker": {"status": status, "pairs": ranker.pair_count if ranker else 0,
-                              "feature_weights": dict(zip(FEATURES, ranker.model.coef_[0].tolist())) if ranker else {}},
-                   "config": {**kwargs, "k": k, "max_eval_users": max_eval_users,
-                              "max_rank_users": max_rank_users}, "model_version": version,
+                   "ranker": ranker_info, "config": config, "model_version": version,
+                   "code_fingerprint": code_fingerprint,
                    "created_utc": datetime.now(timezone.utc).isoformat(),
                    "runtime": {"python": platform.python_version(), "scikit_learn": sklearn.__version__}})
     bundle = {"engine": engine, "report": report}
     # Write immutable versioned artifacts and atomically switch serving pointer.
-    tmp = output / f".{version}.joblib.tmp"
+    run_id = version + "-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
+    tmp = output / f".{run_id}.joblib.tmp"
     joblib.dump(bundle, tmp, compress=3)
-    os.replace(tmp, output / f"{version}.joblib")
-    reportfile = output / f"{version}.json"
+    model_file = output / f"{run_id}.joblib"
+    os.replace(tmp, model_file)
+    reportfile = output / f"{run_id}.json"
     reportfile.write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
     temp_pointer = output / ".latest.json.tmp"
-    temp_pointer.write_text(json.dumps({"model": f"{version}.joblib", "report": reportfile.name}), encoding="utf-8")
+    temp_pointer.write_text(json.dumps({"model": model_file.name, "report": reportfile.name}), encoding="utf-8")
     os.replace(temp_pointer, output / "latest.json")
     return report
 

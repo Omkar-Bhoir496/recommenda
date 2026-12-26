@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from .data import demo_data, ingest_amazon, save_data
 from .train import train
+from .retail import ingest_retail
 
 
 def main():
@@ -21,6 +22,8 @@ def main():
         p.add_argument("--max-eval-users", type=int, default=1000)
         p.add_argument("--max-rank-users", type=int, default=1200)
         p.add_argument("--threshold", type=float, default=4.)
+        p.add_argument("--catalog-policy",choices=["observed","static"],default="observed")
+        p.add_argument("--lambdamart",action="store_true",help="Compare optional LightGBM ranker on validation queries")
     demo = sub.add_parser("demo", help="Generate explicitly synthetic data and train")
     train_args(demo)
     demo.add_argument("--users", type=int, default=420)
@@ -32,6 +35,11 @@ def main():
     ingest.add_argument("--data", default=Path("data/prepared"), type=Path)
     ingest.add_argument("--user-fraction", type=float, default=1.)
     ingest.add_argument("--max-events", type=int)
+    retail = sub.add_parser("ingest-retail", help="Import an official UCI Online Retail XLSX/CSV")
+    retail.add_argument("--input", required=True, type=Path)
+    retail.add_argument("--data", default=Path("data/retail"), type=Path)
+    retail.add_argument("--user-fraction", type=float, default=1.)
+    retail.add_argument("--source-note",default="UCI Online Retail supplied file")
     serve = sub.add_parser("serve")
     serve.add_argument("--artifacts", type=Path, default=Path("artifacts"))
     serve.add_argument("--host", default="127.0.0.1")
@@ -40,6 +48,9 @@ def main():
     if args.command == "ingest-amazon":
         ingest_amazon(args.reviews, args.metadata, args.data, args.user_fraction, args.max_events)
         print(f"Prepared data in {args.data}")
+    elif args.command == "ingest-retail":
+        ingest_retail(args.input, args.data, args.user_fraction, source_note=args.source_note)
+        print(f"Prepared UCI retail data in {args.data}")
     elif args.command in ("train", "demo"):
         if min(args.max_eval_users, args.max_rank_users, args.k, args.candidate_k, args.factors) < 1:
             parser.error("Training counts must be positive")
@@ -51,7 +62,8 @@ def main():
                                                 "warning": "Synthetic fixture; not real-market performance"})
         report = train(args.data, args.artifacts, seed=args.seed, factors=args.factors,
                        candidate_k=args.candidate_k, k=args.k, max_eval_users=args.max_eval_users,
-                       max_rank_users=args.max_rank_users, threshold=args.threshold)
+                       max_rank_users=args.max_rank_users, threshold=args.threshold,
+                       catalog_policy=args.catalog_policy,use_lambdamart=args.lambdamart)
         print(json.dumps({"version": report["model_version"], "source": report["dataset"]["source"],
                           "users": report["evaluated_users"], "models": report["models"],
                           "ranker": report["ranker"]}, indent=2))

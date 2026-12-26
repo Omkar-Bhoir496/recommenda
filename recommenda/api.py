@@ -2,6 +2,7 @@
 from __future__ import annotations
 import os
 import time
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
@@ -12,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .feedback import FeedbackStore
+from .telemetry import Telemetry
 from .train import load_bundle
 
 Method = Literal["popularity", "collaborative", "content", "factorization", "hybrid", "ranked"]
@@ -25,7 +27,7 @@ class Feedback(BaseModel):
 
 def create_app(artifact_dir: Path | None = None, db_path: Path | None = None, bundle=None):
     directory = artifact_dir or Path(os.getenv("RECOMMENDA_ARTIFACTS", "artifacts"))
-    app = FastAPI(title="Recommenda", version="0.1.0", description="Local-first two-stage recommendation API")
+    app = FastAPI(title="Recommenda", version="1.0.0", description="Local-first two-stage recommendation API")
     if bundle is None:
         try:
             bundle = load_bundle(directory)
@@ -33,6 +35,13 @@ def create_app(artifact_dir: Path | None = None, db_path: Path | None = None, bu
             bundle = None
     store = FeedbackStore(db_path or directory / "feedback.sqlite")
     web = Path(__file__).parent / "web"
+    telemetry = Telemetry()
+
+    @lru_cache(maxsize=256)
+    def cached_recommendations(user_id, k, method, liked, hidden):
+        engine, _ = state()
+        return engine.recommend(user_id,k=k,method=method,liked=liked,hidden=hidden)
+
 
     def state():
         if bundle is None:
@@ -50,6 +59,13 @@ def create_app(artifact_dir: Path | None = None, db_path: Path | None = None, bu
                 "ranker": report["ranker"], "categories": sorted(set(engine.categories.tolist())),
                 "users": [{"id": u, "interactions": len(engine.seen.get(u, []))}
                           for u in engine.users[:100]]}
+
+    @app.get("/api/monitoring")
+    def monitoring():
+        state()
+        info=cached_recommendations.cache_info()
+        return {**telemetry.snapshot(),"cache":{"hits":info.hits,"misses":info.misses,
+                                               "current_size":info.currsize,"max_size":info.maxsize}}
 
     @app.get("/api/benchmark")
     def benchmark():
@@ -80,11 +96,13 @@ def create_app(artifact_dir: Path | None = None, db_path: Path | None = None, bu
             raise HTTPException(422, "User ID too long")
         feedback = store.get(user_id)
         begin = time.perf_counter()
-        items = engine.recommend(user_id, k=k, method=method, liked=feedback["liked"], hidden=feedback["hidden"])
+        items = cached_recommendations(user_id, k, method, tuple(feedback["liked"]), tuple(feedback["hidden"]))
         history, _ = engine.history(user_id, feedback["liked"], feedback["hidden"])
-        return {"items": items, "user_id": user_id, "method": method, "history_size": int(len(history)),
+        latency_ms=(time.perf_counter()-begin)*1000
+        telemetry.record(latency_ms,not len(history),method)
+        return {"items": items, "user_id": user_id, "method": method, "selected_ranker":report["ranker"].get("selected","pairwise"), "history_size": int(len(history)),
                 "cold_start": not len(history), "model_version": report["model_version"],
-                "latency_ms": round((time.perf_counter()-begin)*1000, 3), "feedback": feedback}
+                "latency_ms": round(latency_ms, 3), "feedback": feedback}
 
     @app.post("/api/feedback")
     def feedback(payload: Feedback):
