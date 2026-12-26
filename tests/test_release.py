@@ -6,7 +6,7 @@ import pandas as pd
 from recommenda.data import load_data, normalize, demo_data, save_data
 from recommenda.engine import Engine, METHODS
 from recommenda.evaluate import evaluate
-from recommenda.ranking import select_ranker
+from recommenda.ranking import select_ranker, make_queries
 from recommenda.retail import ingest_retail
 from recommenda.split import temporal_split, targets
 from recommenda.train import train, load_bundle
@@ -60,6 +60,15 @@ class ReleaseTests(unittest.TestCase):
         self.assertGreater(meta["selection_queries"],0)
         self.assertEqual(meta["fit_queries"]+meta["selection_queries"],meta["refit_queries"])
         self.assertIn("hybrid",meta["validation_ndcg"])
+
+    def test_warm_validation_sampling_before_compute_cap(self):
+        events,items=normalize(*demo_data(n_users=30,per_category=12))
+        a,_,_,_=temporal_split(events)
+        engine=Engine(factors=8,candidate_k=20).fit(a,items)
+        warm=[u for u in engine.users if len(engine.history(u)[0])][:2]
+        tgt={u:{engine.item_ids[next(i for i in range(len(engine.item_ids)) if i not in engine.seen[u])]} for u in warm}
+        tgt.update({f"cold-{i}":{engine.item_ids[0]} for i in range(100)})
+        self.assertEqual(len(make_queries(engine,tgt,max_users=2)),2)
 
     def test_observed_catalog_excludes_future_items(self):
         events,items=demo_data(n_users=50,per_category=12)

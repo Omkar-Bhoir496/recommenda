@@ -23,7 +23,17 @@ class Query:
 
 def make_queries(engine, targets, seed=42, max_users=1200):
     rng = np.random.default_rng(seed)
-    users = np.array(sorted(targets), dtype=object)
+    # A cold-start user cannot supply personalized validation features.
+    # Filter using the training history and availability before applying
+    # the compute cap; otherwise sparse datasets waste nearly all ranker slots.
+    eligible = []
+    for user in sorted(targets):
+        row = engine.user_index.get(str(user))
+        if row is None or engine.matrix.indptr[row] == engine.matrix.indptr[row+1]:
+            continue
+        if any(item in engine.item_index for item in targets[user]):
+            eligible.append(user)
+    users = np.array(eligible, dtype=object)
     if len(users) > max_users:
         users = np.sort(rng.choice(users, max_users, replace=False))
     result = []
@@ -156,6 +166,7 @@ def select_ranker(engine, targets, seed=42, max_users=1200, k=10, use_lambdamart
         factories["lambdamart"] = LambdaMARTRanker
     scores={"hybrid":_ndcg(hold,None,k)}
     skipped={}
+    candidate_positive_groups = sum(bool(q.labels.any()) for q in queries)
     for name, factory in factories.items():
         try:
             fitted = factory(seed).fit(fitting)
@@ -169,7 +180,10 @@ def select_ranker(engine, targets, seed=42, max_users=1200, k=10, use_lambdamart
           "selection":"held-out validation query groups; refit winner on all validation queries",
           "fit_queries":len(fitting),"selection_queries":len(hold),"refit_queries":len(queries),
           "validation_ndcg":{key:round(val,6) for key,val in scores.items()},
-          "skipped":skipped,"pairs":getattr(ranker,"pair_count",0)}
+          "skipped":skipped,"pairs":getattr(ranker,"pair_count",0),
+          "validation_queries_with_retrieved_positives":candidate_positive_groups,
+          "selection_queries_with_retrieved_positives":sum(bool(q.labels.any()) for q in hold),
+          "sampling":"warm users with at least one available target, sampled before feature computation"}
     if isinstance(ranker,LinearPairwise):
         meta["feature_weights"]=dict(zip(FEATURES,ranker.model.coef_[0].tolist()))
     return ranker, meta

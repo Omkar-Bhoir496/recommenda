@@ -1,6 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const names = {popularity:"Popularity",collaborative:"Collaborative",content:"Content-based",factorization:"Matrix factorization",hybrid:"Weighted hybrid",ranked:"Learned ranker"};
+const names = {popularity:"Popularity",collaborative:"Collaborative",content:"Content-based",factorization:"Matrix factorization",hybrid:"Weighted hybrid",ranked:"Selected ranker"};
 const symbols = {"Audio":"♫","Computing":"⌨","Photography":"◎","Smart home":"◈","Gaming":"◉","Travel tech":"↗","Office":"▤","Fitness tech":"◇"};
 let overview, benchmark, profileId, offset = 0, limit = 18, total = 0, recEpoch=0, catEpoch=0;
 const titles = new Map();

@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/release-checks.yml"
+      - "recommenda/ranking.py"
 permissions:
   contents: read
 concurrency:

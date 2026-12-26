@@ -1,0 +1,269 @@
+{
+  "k": 10,
+  "eligible_users": 6220,
+  "evaluated_users": 800,
+  "target_users": 19373,
+  "target_positives": 22296,
+  "eligible_target_positives": 6653,
+  "catalog_target_coverage": 0.298394,
+  "ranked_vs_popularity_ndcg": {
+    "mean_difference": 0.000376,
+    "percentile_95_ci": [
+      0,
+      0.001326
+    ],
+    "method": "paired nonparametric bootstrap (500 resamples, evaluated users)"
+  },
+  "out_of_catalog_positives_all_users": 15643,
+  "candidate_recall": 0.062456,
+  "latency_ms_all_methods": {
+    "p50": 4.433,
+    "p95": 33.221
+  },
+  "models": {
+    "popularity": {
+      "precision": 0.0005,
+      "recall": 0.005,
+      "ndcg": 0.003223,
+      "map": 0.00275,
+      "hit_rate": 0.005,
+      "catalog_coverage": 0.000202,
+      "recall_including_unavailable_targets": 0.004375,
+      "novelty_bits": 9.894574,
+      "category_diversity": 0.1
+    },
+    "collaborative": {
+      "precision": 0.000625,
+      "recall": 0.00525,
+      "ndcg": 0.003647,
+      "map": 0.003,
+      "hit_rate": 0.00625,
+      "catalog_coverage": 0.004878,
+      "recall_including_unavailable_targets": 0.0045,
+      "novelty_bits": 10.423487,
+      "category_diversity": 0.1
+    },
+    "content": {
+      "precision": 0.000875,
+      "recall": 0.00875,
+      "ndcg": 0.004566,
+      "map": 0.003389,
+      "hit_rate": 0.00875,
+      "catalog_coverage": 0.010849,
+      "recall_including_unavailable_targets": 0.0075,
+      "novelty_bits": 10.424825,
+      "category_diversity": 0.1
+    },
+    "factorization": {
+      "precision": 0.000625,
+      "recall": 0.00625,
+      "ndcg": 0.003617,
+      "map": 0.002906,
+      "hit_rate": 0.00625,
+      "catalog_coverage": 0.010294,
+      "recall_including_unavailable_targets": 0.004583,
+      "novelty_bits": 10.369206,
+      "category_diversity": 0.1
+    },
+    "hybrid": {
+      "precision": 0.000625,
+      "recall": 0.00625,
+      "ndcg": 0.003599,
+      "map": 0.002889,
+      "hit_rate": 0.00625,
+      "catalog_coverage": 0.009151,
+      "recall_including_unavailable_targets": 0.005625,
+      "novelty_bits": 10.270121,
+      "category_diversity": 0.1
+    },
+    "ranked": {
+      "precision": 0.000625,
+      "recall": 0.00625,
+      "ndcg": 0.003599,
+      "map": 0.002889,
+      "hit_rate": 0.00625,
+      "catalog_coverage": 0.009151,
+      "recall_including_unavailable_targets": 0.005625,
+      "novelty_bits": 10.270121,
+      "category_diversity": 0.1
+    }
+  },
+  "segments": {
+    "cold": {
+      "users": 730,
+      "models": {
+        "popularity": {
+          "precision": 0.000548,
+          "recall": 0.005479,
+          "ndcg": 0.003532,
+          "map": 0.003014,
+          "hit_rate": 0.005479
+        },
+        "collaborative": {
+          "precision": 0.000548,
+          "recall": 0.005479,
+          "ndcg": 0.003532,
+          "map": 0.003014,
+          "hit_rate": 0.005479
+        },
+        "content": {
+          "precision": 0.000548,
+          "recall": 0.005479,
+          "ndcg": 0.003532,
+          "map": 0.003014,
+          "hit_rate": 0.005479
+        },
+        "factorization": {
+          "precision": 0.000548,
+          "recall": 0.005479,
+          "ndcg": 0.003532,
+          "map": 0.003014,
+          "hit_rate": 0.005479
+        },
+        "hybrid": {
+          "precision": 0.000548,
+          "recall": 0.005479,
+          "ndcg": 0.003532,
+          "map": 0.003014,
+          "hit_rate": 0.005479
+        },
+        "ranked": {
+          "precision": 0.000548,
+          "recall": 0.005479,
+          "ndcg": 0.003532,
+          "map": 0.003014,
+          "hit_rate": 0.005479
+        }
+      }
+    },
+    "warm": {
+      "users": 70,
+      "models": {
+        "popularity": {
+          "precision": 0,
+          "recall": 0,
+          "ndcg": 0,
+          "map": 0,
+          "hit_rate": 0
+        },
+        "collaborative": {
+          "precision": 0.001429,
+          "recall": 0.002857,
+          "ndcg": 0.004845,
+          "map": 0.002857,
+          "hit_rate": 0.014286
+        },
+        "content": {
+          "precision": 0.004286,
+          "recall": 0.042857,
+          "ndcg": 0.015353,
+          "map": 0.007302,
+          "hit_rate": 0.042857
+        },
+        "factorization": {
+          "precision": 0.001429,
+          "recall": 0.014286,
+          "ndcg": 0.004507,
+          "map": 0.001786,
+          "hit_rate": 0.014286
+        },
+        "hybrid": {
+          "precision": 0.001429,
+          "recall": 0.014286,
+          "ndcg": 0.0043,
+          "map": 0.001587,
+          "hit_rate": 0.014286
+        },
+        "ranked": {
+          "precision": 0.001429,
+          "recall": 0.014286,
+          "ndcg": 0.0043,
+          "map": 0.001587,
+          "hit_rate": 0.014286
+        }
+      }
+    }
+  },
+  "dataset": {
+    "source": {
+      "kind": "amazon_reviews_2023",
+      "currency": "USD",
+      "reviews_file": "Digital_Music.jsonl.gz",
+      "metadata_file": "meta_Digital_Music.jsonl.gz",
+      "user_fraction": 1,
+      "max_events": null,
+      "catalog_scope": "items in ingested review sample",
+      "assumption": "static metadata is known; no aggregate review data used",
+      "category": "Digital_Music",
+      "source_url": "https://amazon-reviews-2023.github.io/",
+      "review_url": "https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/review_categories/Digital_Music.jsonl.gz",
+      "metadata_url": "https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/meta_categories/meta_Digital_Music.jsonl.gz",
+      "review_sha256": "a598c5448cd55e9c1044aa8e1cb198642d5339190ae12b950397fc7b666c3f23",
+      "metadata_sha256": "78ee3b1dc5e80dc0a20ac3221987e85b80977b17d6b61a84932f811c7ced921d",
+      "source_note": "Official Amazon Reviews 2023 Digital_Music category; user fraction 1.0; event cap None",
+      "paper": "Hou et al., Bridging Language and Items for Retrieval and Recommendation (2024), arXiv:2403.03952"
+    },
+    "events": 128763,
+    "users": 100952,
+    "items": 70511,
+    "validation_catalog_items": 49986,
+    "serving_catalog_items": 59450,
+    "positive_events": 113368,
+    "density": 0.000018089196867576144,
+    "rating_distribution": {
+      "1.0": 5982,
+      "2.0": 3099,
+      "3.0": 6314,
+      "4.0": 13915,
+      "5.0": 99453
+    },
+    "category_distribution": {
+      "Digital Music": 70511
+    },
+    "fingerprints": {
+      "events.csv": "36236b4c612a17c73145311b84707f71a3ce5d32f9aa5a6830fd7920b831b6a5",
+      "items.csv": "a21ef0ea76c5910f57758b5ebe37324879503250e2eaabd23b3d4fb29d959fe0"
+    }
+  },
+  "split": {
+    "validation_start": 1530574072,
+    "test_start": 1598832318,
+    "train_events": 83699,
+    "validation_events": 19314,
+    "test_events": 25750
+  },
+  "ranker": {
+    "status": "hybrid_selected_on_validation",
+    "selected": "hybrid",
+    "selection": "held-out validation query groups; refit winner on all validation queries",
+    "fit_queries": 16,
+    "selection_queries": 5,
+    "refit_queries": 21,
+    "validation_ndcg": {
+      "hybrid": 0,
+      "pairwise": 0,
+      "boosted": 0,
+      "lambdamart": 0
+    },
+    "skipped": {},
+    "pairs": 0
+  },
+  "config": {
+    "seed": 42,
+    "factors": 24,
+    "candidate_k": 80,
+    "threshold": 4,
+    "k": 10,
+    "max_eval_users": 800,
+    "max_rank_users": 650,
+    "catalog_policy": "observed",
+    "use_lambdamart": true
+  },
+  "model_version": "80f9730afbb3",
+  "code_fingerprint": "6c519c9ff02514705440cfde31b513653e5b60e227dbb47085fe5c41c3135cdb",
+  "created_utc": "2026-12-26T07:09:00.568621+00:00",
+  "runtime": {
+    "python": "3.12.16",
+    "scikit_learn": "1.10.0"
+  }
+}
