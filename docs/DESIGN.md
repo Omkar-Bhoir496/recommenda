@@ -57,7 +57,7 @@ positive purchase. Amazon metadata remains an at-collection-time snapshot; the
 first interaction is a conservative availability proxy, not an actual listing date.
 
 The ranker selector builds complete retrieved query groups from validation only.
-It holds out 25% of validation user groups, assesses hybrid, query-weighted
+It samples users with a positive historical profile and at least one available future target before applying its compute cap. It holds out 25% of those validation user groups, assesses hybrid, query-weighted
 pairwise linear, query-weighted gradient-boosted classification, and optionally
 LightGBM LambdaMART. It chooses by held-out validation NDCG and refits the
 selected learned ranker on all validation groups. A hybrid winner is legitimate:

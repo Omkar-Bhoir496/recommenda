@@ -1,0 +1,267 @@
+{
+  "k": 10,
+  "eligible_users": 1973,
+  "evaluated_users": 1500,
+  "target_users": 1978,
+  "target_positives": 52932,
+  "eligible_target_positives": 51735,
+  "catalog_target_coverage": 0.977386,
+  "ranked_vs_popularity_ndcg": {
+    "mean_difference": 0.035106,
+    "percentile_95_ci": [
+      0.028485,
+      0.041867
+    ],
+    "method": "paired nonparametric bootstrap (500 resamples, evaluated users)"
+  },
+  "out_of_catalog_positives_all_users": 1197,
+  "candidate_recall": 0.314718,
+  "latency_ms_all_methods": {
+    "p50": 4.38,
+    "p95": 5.243
+  },
+  "models": {
+    "popularity": {
+      "precision": 0.042,
+      "recall": 0.021891,
+      "ndcg": 0.047388,
+      "map": 0.01865,
+      "hit_rate": 0.298,
+      "catalog_coverage": 0.018338,
+      "recall_including_unavailable_targets": 0.021533,
+      "novelty_bits": 8.555414,
+      "category_diversity": 0.1
+    },
+    "collaborative": {
+      "precision": 0.064067,
+      "recall": 0.04256,
+      "ndcg": 0.077212,
+      "map": 0.036566,
+      "hit_rate": 0.370667,
+      "catalog_coverage": 0.200889,
+      "recall_including_unavailable_targets": 0.041616,
+      "novelty_bits": 9.10656,
+      "category_diversity": 0.1
+    },
+    "content": {
+      "precision": 0.060067,
+      "recall": 0.042299,
+      "ndcg": 0.072863,
+      "map": 0.033256,
+      "hit_rate": 0.366667,
+      "catalog_coverage": 0.430397,
+      "recall_including_unavailable_targets": 0.039756,
+      "novelty_bits": 10.734774,
+      "category_diversity": 0.1
+    },
+    "factorization": {
+      "precision": 0.0462,
+      "recall": 0.028515,
+      "ndcg": 0.053583,
+      "map": 0.023571,
+      "hit_rate": 0.292667,
+      "catalog_coverage": 0.704084,
+      "recall_including_unavailable_targets": 0.027971,
+      "novelty_bits": 10.942845,
+      "category_diversity": 0.1
+    },
+    "hybrid": {
+      "precision": 0.070933,
+      "recall": 0.046987,
+      "ndcg": 0.085282,
+      "map": 0.040369,
+      "hit_rate": 0.412667,
+      "catalog_coverage": 0.382884,
+      "recall_including_unavailable_targets": 0.045776,
+      "novelty_bits": 9.91468,
+      "category_diversity": 0.1
+    },
+    "ranked": {
+      "precision": 0.070267,
+      "recall": 0.044808,
+      "ndcg": 0.082494,
+      "map": 0.038758,
+      "hit_rate": 0.408667,
+      "catalog_coverage": 0.280078,
+      "recall_including_unavailable_targets": 0.043635,
+      "novelty_bits": 9.632281,
+      "category_diversity": 0.1
+    }
+  },
+  "segments": {
+    "cold": {
+      "users": 333,
+      "models": {
+        "popularity": {
+          "precision": 0.065766,
+          "recall": 0.033918,
+          "ndcg": 0.077292,
+          "map": 0.033144,
+          "hit_rate": 0.432432
+        },
+        "collaborative": {
+          "precision": 0.065766,
+          "recall": 0.033918,
+          "ndcg": 0.077292,
+          "map": 0.033144,
+          "hit_rate": 0.432432
+        },
+        "content": {
+          "precision": 0.065766,
+          "recall": 0.033918,
+          "ndcg": 0.077292,
+          "map": 0.033144,
+          "hit_rate": 0.432432
+        },
+        "factorization": {
+          "precision": 0.065766,
+          "recall": 0.033918,
+          "ndcg": 0.077292,
+          "map": 0.033144,
+          "hit_rate": 0.432432
+        },
+        "hybrid": {
+          "precision": 0.065766,
+          "recall": 0.033918,
+          "ndcg": 0.077292,
+          "map": 0.033144,
+          "hit_rate": 0.432432
+        },
+        "ranked": {
+          "precision": 0.065766,
+          "recall": 0.033918,
+          "ndcg": 0.077292,
+          "map": 0.033144,
+          "hit_rate": 0.432432
+        }
+      }
+    },
+    "warm": {
+      "users": 1167,
+      "models": {
+        "popularity": {
+          "precision": 0.035219,
+          "recall": 0.01846,
+          "ndcg": 0.038855,
+          "map": 0.014515,
+          "hit_rate": 0.25964
+        },
+        "collaborative": {
+          "precision": 0.063582,
+          "recall": 0.045026,
+          "ndcg": 0.077189,
+          "map": 0.037543,
+          "hit_rate": 0.353042
+        },
+        "content": {
+          "precision": 0.05844,
+          "recall": 0.04469,
+          "ndcg": 0.071599,
+          "map": 0.033289,
+          "hit_rate": 0.347901
+        },
+        "factorization": {
+          "precision": 0.040617,
+          "recall": 0.026973,
+          "ndcg": 0.046818,
+          "map": 0.020839,
+          "hit_rate": 0.252785
+        },
+        "hybrid": {
+          "precision": 0.072408,
+          "recall": 0.050717,
+          "ndcg": 0.087562,
+          "map": 0.04243,
+          "hit_rate": 0.407027
+        },
+        "ranked": {
+          "precision": 0.071551,
+          "recall": 0.047915,
+          "ndcg": 0.083978,
+          "map": 0.04036,
+          "hit_rate": 0.401885
+        }
+      }
+    }
+  },
+  "dataset": {
+    "source": {
+      "kind": "uci_online_retail",
+      "source_url": "https://archive.ics.uci.edu/dataset/352/online-retail",
+      "doi": "10.24432/C5BW33",
+      "license": "CC BY 4.0",
+      "attribution": "Daqing Chen (2015), Online Retail, UCI Machine Learning Repository",
+      "input_file": "Online Retail.xlsx",
+      "source_note": "Official UCI Online Retail workbook (full input)",
+      "raw_rows": 541909,
+      "valid_purchase_rows": 396337,
+      "user_fraction": 1,
+      "currency": "GBP",
+      "event_type": "completed positive-quantity purchase; rating 5 is an implicit-event encoding",
+      "catalog_scope": "first observed product description and price; historically observed products only",
+      "timezone_assumption": "naive source time interpreted consistently as UTC",
+      "input_sha256": "43465a06f2ccf7c8b5bd2892bc7defb52f97487934fe93b16ae4c3936424676d"
+    },
+    "events": 266221,
+    "users": 4334,
+    "items": 3659,
+    "validation_catalog_items": 3426,
+    "serving_catalog_items": 3599,
+    "positive_events": 266221,
+    "density": 0.016787692048470353,
+    "rating_distribution": {
+      "5.0": 266221
+    },
+    "category_distribution": {
+      "Retail merchandise": 3659
+    },
+    "fingerprints": {
+      "events.csv": "f93a3c7cd40438a2c8371a9c629a42705b15017de0217d7d97f02de3231a45d5",
+      "items.csv": "2e9bd3255be65827ffbd2f885a23f06a7a4054c20d2fac729e320f3a14a5e057"
+    }
+  },
+  "split": {
+    "validation_start": 1315473180,
+    "test_start": 1319537820,
+    "train_events": 166313,
+    "validation_events": 46976,
+    "test_events": 52932
+  },
+  "ranker": {
+    "status": "trained",
+    "selected": "lambdamart",
+    "selection": "held-out validation query groups; refit winner on all validation queries",
+    "fit_queries": 900,
+    "selection_queries": 300,
+    "refit_queries": 1200,
+    "validation_ndcg": {
+      "hybrid": 0.090157,
+      "pairwise": 0.09105,
+      "boosted": 0.091807,
+      "lambdamart": 0.098652
+    },
+    "skipped": {},
+    "pairs": 0,
+    "validation_queries_with_retrieved_positives": 1110,
+    "selection_queries_with_retrieved_positives": 284,
+    "sampling": "warm users with at least one available target, sampled before feature computation"
+  },
+  "config": {
+    "seed": 42,
+    "factors": 32,
+    "candidate_k": 100,
+    "threshold": 4,
+    "k": 10,
+    "max_eval_users": 1500,
+    "max_rank_users": 1200,
+    "catalog_policy": "observed",
+    "use_lambdamart": true
+  },
+  "model_version": "fbeccfac9805",
+  "code_fingerprint": "407dc2cb3191efe73fab1e4a7f5fd403a23c27077c5e819be095edf1e8db57b0",
+  "created_utc": "2026-12-26T07:13:16.914178+00:00",
+  "runtime": {
+    "python": "3.12.16",
+    "scikit_learn": "1.10.0"
+  }
+}

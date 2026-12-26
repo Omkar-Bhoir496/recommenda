@@ -2,7 +2,7 @@
 
 A local-first, two-stage recommendation system for e-commerce. Recommenda combines sparse interaction models and product descriptions, generates a union of candidates, and learns how to rank them from chronologically held-out preference pairs.
 
-**Version 1.0 — local-first release.** Six retrieval/serving modes, validation-selected linear/boosted/optional LambdaMART ranking, persistent feedback, bounded serving cache, telemetry, repeatable experiments, and an automated full-data/browser/container verification workflow. The included synthetic and 500-row retail smoke reports are clearly scoped; publish full-data performance claims only when the genuine benchmark report is verified. No paid API, GPU, or cloud subscription is required.
+**Version 1.0 — local-first release.** Six retrieval/serving modes, validation-selected linear/boosted/optional LambdaMART ranking, persistent feedback, bounded serving cache, telemetry, repeatable experiments, and an automated full-data/browser/container verification workflow. The real UCI retail benchmark is now verified; the synthetic and 500-row smoke reports are separately labelled. No paid API, GPU, or cloud subscription is required.
 
 ## Quick start
 
@@ -58,7 +58,7 @@ flowchart TD
 | Cold start | Popularity backfill for users with no positive history; content for metadata-only items |
 | Inference | FastAPI, feedback-aware bounded LRU cache, SQLite preferences, aggregate latency and cache telemetry |
 | MLOps | Reproducible seed, data fingerprints, versioned model + JSON report, atomic latest pointer |
-| Quality checks | 20 local unit/integration tests, CI, separate browser/container/full-data verification |
+| Quality checks | 21 local unit/integration tests, CI, separate browser/container/full-data verification |
 | Packaging | Python package, Dockerfile and Compose configuration |
 
 ## Train on real Amazon Reviews 2023 data
@@ -83,7 +83,38 @@ python scripts/amazon_benchmark.py --category Digital_Music --lambdamart
 python -m recommenda serve --artifacts data/amazon-release/artifacts
 ```
 
-The script records both official compressed-file hashes, category and sampling settings, then exports only aggregate metrics. Digital Music is a tractable Amazon category, **not Electronics**; review data is often sparse and a high cold-start share is expected. Electronics is also supported but its full raw download and training footprint are much larger. The separate Amazon benchmark workflow runs only automatically on public repositories when its workflow file changes.
+The script records both official compressed-file hashes, category and sampling settings, then exports only aggregate metrics. Digital Music is a tractable Amazon category, **not Electronics**; review data is often sparse and a high cold-start share is expected. Electronics is also supported but its full raw download and training footprint are much larger. The separate Amazon benchmark workflow runs only automatically on public repositories when its workflow file or ranking implementation changes.
+
+### Verified Amazon Digital Music results
+
+[Final measured report](docs/amazon-digital-music-benchmark.json) · [Amazon benchmark workflow](https://github.com/Omkar-Bhoir496/recommenda/actions/runs/51913851356)
+
+| Dataset / evaluation | Value |
+|---|---:|
+| Unique review interactions | 128,763 |
+| Users / catalog items | 100,952 / 70,511 |
+| Evaluated eligible test users | 800 |
+| Cold-start / warm test users | 730 / 70 |
+| Target catalog coverage | 29.84% |
+| Candidate recall | 6.25% |
+| p95 all-method computation latency | 42.43 ms |
+
+| Method | NDCG@10 | Recall@10 |
+|---|---:|---:|
+| Popularity | 0.003223 | 0.005000 |
+| Collaborative | 0.003647 | 0.005250 |
+| Content | 0.004566 | 0.008750 |
+| SVD | 0.003978 | 0.007500 |
+| Hybrid | 0.003599 | 0.006250 |
+| Validation-selected boosted ranker | 0.004602 | 0.007750 |
+
+This is a challenging sparse cold-start benchmark, not a high absolute-quality
+result. The paired NDCG-difference interval [0.000000, 0.003182] includes zero.
+Most users have no positive history and many test products were not
+historically observable. The corrected sampler trained on 467 eligible
+validation queries (vs 21 in the [initial run](docs/amazon-digital-music-initial.json)).
+The full results are preserved, including warm/cold breakdown and uncertainty,
+rather than presenting relative gains alone.
 
 Normalized `events.csv`: `user_id,item_id,rating,timestamp` (Unix seconds).
 Normalized `items.csv`: `item_id,title,category,description,price,image_url`.
@@ -129,7 +160,41 @@ python -m recommenda serve --artifacts data/uci-release/artifacts
 
 This script downloads the official workbook (or accepts `--xlsx <path>`), refuses undersized input, records SHA-256 provenance, prepares data and trains/evaluates the system. It exports an aggregate JSON report. The default 1,500 evaluated users and 1,200 validation ranker-query users are reproducible caps; increase them if computing resources permit. A small [real-data ingestion smoke report](docs/retail-smoke-report.json) uses the first 500 transaction rows from a public derived sample. Only six users had eligible test targets; this is explicitly **not** a statistically credible model comparison.
 
-The GitHub **Release verification** workflow runs the full UCI benchmark, Playwright browser smoke and Docker smoke on public repositories when its workflow file changes. For private repositories, it runs only on explicit manual dispatch; check the included Actions allowance before running if you want to avoid charges. The workflow uploads only aggregate data and UI screenshots, never raw purchase/customer data or trained bundles.
+### Verified UCI results (official workbook)
+
+[Full measured report](docs/uci-retail-benchmark.json) · [GitHub release verification run](https://github.com/Omkar-Bhoir496/recommenda/actions/runs/51913851276)
+
+| Dataset / evaluation | Value |
+|---|---:|
+| Raw workbook transaction rows | 541,909 |
+| Valid purchase rows before deduplication | 396,337 |
+| Unique positive user–product interactions | 266,221 |
+| Customers / catalog products | 4,334 / 3,659 |
+| Evaluated held-out test users | 1,500 (of 1,973 eligible) |
+| Serving catalog target coverage | 97.74% |
+| Candidate recall | 31.47% |
+| p95 computation latency (all six methods) | 5.24 ms |
+
+| Model | NDCG@10 | Recall@10 | Precision@10 |
+|---|---:|---:|---:|
+| Popularity | 0.047388 | 0.021891 | 0.042000 |
+| Collaborative | 0.077212 | 0.042560 | 0.064067 |
+| Content-based | 0.072863 | 0.042299 | 0.060067 |
+| SVD | 0.053583 | 0.028515 | 0.046200 |
+| Weighted hybrid | 0.085282 | 0.046987 | 0.070933 |
+| **Validation-selected LambdaMART ranker** | **0.082494** | **0.044808** | **0.070267** |
+
+The ranker was selected on validation NDCG, not on the test table, and improved offline NDCG@10 by **74.1% relative to the popularity baseline** (absolute +0.03511; paired bootstrap 95% interval [0.02849, 0.04187]). The fixed weighted hybrid happened to score higher on test (0.085282); it was not promoted using test labels. The earlier [initial UCI run](docs/uci-retail-initial.json) selected boosted ranking and measured 0.087348 NDCG@10. The final version samples eligible warm validation users *before* its training cap, so its validation-based selection is more defensible. Candidate recall and low absolute recall expose room for further retrieval improvement; this is not a claim of live conversion or production-scale performance. The latency measures all ranking orders in the offline run, not network latency or an infrastructure SLA.
+
+### Verified application screenshots
+
+The actual Chromium smoke run exercised guest recommendations, persistent preference feedback, product search, model lab, and mobile layout. These screenshots use the explicitly labelled **synthetic UI fixture**, not the real UCI metrics.
+
+![Desktop Model Lab](docs/screenshots/model-lab-desktop.png)
+
+[Mobile screenshot](docs/screenshots/model-lab-mobile.png)
+
+The GitHub **Release verification** workflow runs the full UCI benchmark, Playwright browser smoke and Docker smoke on public repositories when its workflow file or ranking implementation changes. For private repositories, it runs only on explicit manual dispatch; check the included Actions allowance before running if you want to avoid charges. The workflow uploads only aggregate data and UI screenshots, never raw purchase/customer data or trained bundles.
 
 ## API
 
@@ -155,7 +220,7 @@ docker compose run --rm app recommenda demo
 docker compose up
 ```
 
-Docker and real-browser execution are covered by the separate release verification workflow; the current local workspace cannot run Chromium or Docker. Check the Actions results for verified status. All 20 local model/API tests passed. The frontend is served by FastAPI; no Node build requirement.
+Docker and real-browser smoke checks both passed in the [release verification workflow](https://github.com/Omkar-Bhoir496/recommenda/actions/runs/51913851276). All 21 local model/API tests and the Python 3.11/3.12 CI workflow passed. The local notebook/shell environment does not contain Docker or Chromium, so those checks were performed on the GitHub runner. The frontend is served by FastAPI; no Node build requirement.
 
 ## Important limitations and next milestones
 
@@ -190,3 +255,17 @@ recommenda/
   compose.yaml
   pyproject.toml
 ```
+
+
+## Release and placement documentation
+
+- [Model card](docs/MODEL_CARD.md) — intended use, source provenance, evaluation and limitations.
+- [Resume and interview guide](docs/RESUME.md) — verified bullet points, technical interview notes and demonstration sequence.
+- [Design notes](docs/DESIGN.md) — retrieval math, ranking, leakage controls and system scaling.
+
+The release code was verified by passing [Python CI](https://github.com/Omkar-Bhoir496/recommenda/actions/runs/51913851160),
+[real UCI + browser + Docker](https://github.com/Omkar-Bhoir496/recommenda/actions/runs/51913851276)
+and [real Amazon](https://github.com/Omkar-Bhoir496/recommenda/actions/runs/51913851356) workflows.
+The two full benchmark reports, two initial benchmark reports, smoke reports and
+actual browser screenshots are committed. Raw datasets and model artifacts are
+not redistributed.

@@ -17,8 +17,8 @@
   "out_of_catalog_positives_all_users": 124,
   "candidate_recall": 0.291414,
   "latency_ms_all_methods": {
-    "p50": 0.106,
-    "p95": 0.123
+    "p50": 0.11,
+    "p95": 0.147
   },
   "models": {
     "popularity": {
@@ -219,9 +219,9 @@
     "catalog_policy": "observed",
     "use_lambdamart": false
   },
-  "model_version": "5c4f44a7ce79",
-  "code_fingerprint": "6c519c9ff02514705440cfde31b513653e5b60e227dbb47085fe5c41c3135cdb",
-  "created_utc": "2026-12-26T07:05:45.747318+00:00",
+  "model_version": "53e386420ccc",
+  "code_fingerprint": "407dc2cb3191efe73fab1e4a7f5fd403a23c27077c5e819be095edf1e8db57b0",
+  "created_utc": "2026-12-26T07:13:05.523826+00:00",
   "runtime": {
     "python": "3.12.16",
     "scikit_learn": "1.8.0"

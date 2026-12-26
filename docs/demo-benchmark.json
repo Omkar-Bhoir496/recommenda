@@ -17,8 +17,8 @@
   "out_of_catalog_positives_all_users": 0,
   "candidate_recall": 0.966296,
   "latency_ms_all_methods": {
-    "p50": 1.686,
-    "p95": 2.146
+    "p50": 1.754,
+    "p95": 2.151
   },
   "models": {
     "popularity": {
@@ -202,7 +202,10 @@
       "boosted": 0.132291
     },
     "skipped": {},
-    "pairs": 0
+    "pairs": 0,
+    "validation_queries_with_retrieved_positives": 374,
+    "selection_queries_with_retrieved_positives": 94,
+    "sampling": "warm users with at least one available target, sampled before feature computation"
   },
   "config": {
     "seed": 42,
@@ -215,9 +218,9 @@
     "catalog_policy": "observed",
     "use_lambdamart": false
   },
-  "model_version": "e7f7a125376d",
-  "code_fingerprint": "6c519c9ff02514705440cfde31b513653e5b60e227dbb47085fe5c41c3135cdb",
-  "created_utc": "2026-12-26T07:05:44.347751+00:00",
+  "model_version": "f1d741a346f0",
+  "code_fingerprint": "407dc2cb3191efe73fab1e4a7f5fd403a23c27077c5e819be095edf1e8db57b0",
+  "created_utc": "2026-12-26T07:13:04.051350+00:00",
   "runtime": {
     "python": "3.12.16",
     "scikit_learn": "1.8.0"
