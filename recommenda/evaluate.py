@@ -32,6 +32,7 @@ def evaluate(engine, target_map, k=10, max_users=1000, seed=42):
     covered = {m: set() for m in METHODS}
     segment = {"cold": {m: [] for m in METHODS}, "warm": {m: [] for m in METHODS}}
     latency, candidate_recall = [], []
+    candidate_recall_segments = {"warm": [], "cold": []}
     catalog_adjusted = {m: [] for m in METHODS}
     counts = np.asarray(getattr(engine, "positive_counts", np.ones(len(engine.item_ids))))
     popularity_prob = (counts + 1) / (counts.sum() + len(counts))
@@ -45,6 +46,7 @@ def evaluate(engine, target_map, k=10, max_users=1000, seed=42):
         candidate_recall.append(len(relevant.intersection(candidates.indices)) / len(relevant))
         hist, _ = engine.history(u)
         group = "warm" if len(hist) else "cold"
+        candidate_recall_segments[group].append(candidate_recall[-1])
         for m in METHODS:
             result = ranking_metrics(orders[m], relevant, k)
             metrics[m].append(result)
@@ -70,6 +72,8 @@ def evaluate(engine, target_map, k=10, max_users=1000, seed=42):
             "ranked_vs_popularity_ndcg":interval,
             "out_of_catalog_positives_all_users": outside_catalog,
             "candidate_recall": round(float(np.mean(candidate_recall)), 6) if candidate_recall else None,
+            "candidate_recall_by_segment": {group: round(float(np.mean(values)), 6) if values else None
+                                            for group, values in candidate_recall_segments.items()},
             "latency_ms_all_methods": {"p50": round(float(np.percentile(latency, 50)), 3),
                                        "p95": round(float(np.percentile(latency, 95)), 3)} if latency else {},
             "models": {m: {**aggregate(metrics[m]), "catalog_coverage": round(len(covered[m])/len(engine.item_ids), 6),

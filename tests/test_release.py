@@ -3,10 +3,12 @@ import tempfile
 from pathlib import Path
 
 import pandas as pd
+import numpy as np
+from unittest.mock import patch
 from recommenda.data import load_data, normalize, demo_data, save_data
 from recommenda.engine import Engine, METHODS
 from recommenda.evaluate import evaluate
-from recommenda.ranking import select_ranker, make_queries
+from recommenda.ranking import select_ranker, make_queries, Query, PopularityRanker
 from recommenda.retail import ingest_retail
 from recommenda.split import temporal_split, targets
 from recommenda.train import train, load_bundle
@@ -56,10 +58,41 @@ class ReleaseTests(unittest.TestCase):
         a,b,_,_=temporal_split(events)
         engine=Engine(factors=8,candidate_k=20).fit(a,items)
         ranker,meta=select_ranker(engine,targets(a,b),max_users=120)
-        self.assertIn(meta["selected"],["pairwise","boosted","hybrid"])
+        self.assertIn(meta["selected"],meta["validation_ndcg"])
+        self.assertIn("popularity",meta["validation_ndcg"])
+        self.assertGreaterEqual(meta["validation_ndcg"][meta["selected"]],meta["validation_ndcg"]["popularity"])
         self.assertGreater(meta["selection_queries"],0)
         self.assertEqual(meta["fit_queries"]+meta["selection_queries"],meta["refit_queries"])
         self.assertIn("hybrid",meta["validation_ndcg"])
+
+    def test_popularity_wins_validation_ties_and_matches_serving(self):
+        # Top popularity item is always relevant, making perfect NDCG possible.
+        features = np.array([[1., 0., 0., 0., 0., 1.], [.1, 1., 1., 1., 1., 1.]])
+        query = Query(features, np.array([1, 0]), 1, np.array([0, 1]))
+        with patch("recommenda.ranking.make_queries", return_value=[query] * 12):
+            ranker, meta = select_ranker(None, {}, k=1)
+        self.assertEqual(meta["selected"], "popularity")
+        self.assertIsInstance(ranker, PopularityRanker)
+        self.assertEqual(meta["validation_ndcg"]["popularity"], 1.)
+        events, items = normalize(*demo_data(n_users=30,per_category=10))
+        engine = Engine(factors=8,candidate_k=5).fit(events,items)
+        engine.ranker = ranker
+        u = engine.users[0]
+        orders, _, _ = engine.method_orders(u,k=7)
+        np.testing.assert_array_equal(orders["ranked"],orders["popularity"])
+        self.assertEqual(engine.recommend(u,k=7,method="ranked"),
+                         engine.recommend(u,k=7,method="popularity"))
+
+    def test_candidate_retrieval_uses_popular_relevant_categories(self):
+        engine = Engine(candidate_k=1)
+        features = np.array([[1., 0., 0., 0., 0., 1.],
+                             [.5, .5, .5, .5, 0., 1.],
+                             [.4, .1, .1, .1, 1., 1.],
+                             [.3, .9, .9, .9, 1., 1.]])
+        allowed = np.array([True, True, True, False])
+        batch = engine.candidate_batch(features, allowed, 1)
+        self.assertIn(2, batch.indices)
+        self.assertNotIn(3, batch.indices)
 
     def test_warm_validation_sampling_before_compute_cap(self):
         events,items=normalize(*demo_data(n_users=30,per_category=12))

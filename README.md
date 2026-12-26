@@ -53,12 +53,12 @@ flowchart TD
 | Collaborative | Sparse normalized user vectors for item-to-profile similarity |
 | Content | TF-IDF unigram/bigram cosine similarity across titles, categories, descriptions |
 | Latent factors | Truncated SVD on weighted sparse user-item interaction matrix, item-factor profile similarity |
-| Hybrid retrieval | Union of top candidates from four independent methods |
-| Ranker | Validation-selected weighted hybrid, pairwise logistic regression, gradient-boosted comparator and optional LightGBM LambdaMART |
+| Hybrid retrieval | Union of four retrievers plus popularity-weighted category and content candidates, popularity tie-breaking |
+| Ranker | Validation-selected popularity baseline, weighted hybrid, pairwise logistic regression, gradient boosting, optional LightGBM LambdaMART, and popularity-prior blends |
 | Cold start | Popularity backfill for users with no positive history; content for metadata-only items |
 | Inference | FastAPI, feedback-aware bounded LRU cache, SQLite preferences, aggregate latency and cache telemetry |
 | MLOps | Reproducible seed, data fingerprints, versioned model + JSON report, atomic latest pointer |
-| Quality checks | 23 local unit/integration tests, CI, separate browser/container/full-data verification |
+| Quality checks | 25 local unit/integration tests, CI, separate browser/container/full-data verification |
 | Packaging | Python package, Dockerfile and Compose configuration |
 
 ## Stream Amazon Electronics without downloading the raw archives
@@ -87,6 +87,34 @@ After the pilot works, run a more defensible whole-category user sample:
 
 This scans all review shards while retaining about 0.3% of users (not exactly 0.3% of interactions). It can take substantially longer, but retains each sampled user's in-category history. Use `--metadata-mode rich` if descriptions/features and images are needed; this increases transfer. All normal ranking algorithms are unchanged. Use a matching category name for another Amazon category and a new output directory. Provenance, scope, matched item count and selected shards are recorded in `source.json`; checkpoint data stays in the ignored `data/` directory.
 
+### Electronics retrieval and validation optimization
+
+The original local Electronics whole-category sample (132,965 sampled interactions
+before cleansing and 71,417 matching products) showed 8.41% candidate recall,
+57.4% cold-start users among 500 evaluated users, and lower NDCG@10 for the
+learned ranker than popularity (0.010523 vs 0.013125). These are the user's
+reported baseline results, not an independently rerun benchmark of the updated code.
+
+The updated engine retrieves popular products in relevant categories and
+popularity-weighted content matches, breaks score ties with popularity, and
+compares the popularity baseline and 50%/80% popularity-prior blends with the
+original rankers using held-out validation query groups. It retains the simpler
+baseline when it wins or ties. No additional dataset download is needed.
+
+To test the update without overwriting the original benchmark (PowerShell):
+
+```powershell
+git pull origin main
+.\.venv\Scripts\python.exe -m recommenda train --data data/electronics-hf --artifacts artifacts/electronics-hf-optimized --factors 24 --candidate-k 250 --max-eval-users 500 --max-rank-users 1500 --lambdamart
+```
+
+The larger candidate and validation query caps are experimental choices,
+not guaranteed improvements. Compare candidate recall, warm-user NDCG,
+coverage and latency against the previous run. The same test set has already
+been inspected and should now be treated as a development benchmark; a fresh
+temporal holdout or independently sampled users are needed for a final
+unbiased performance claim.
+
 ## Train on real Amazon Reviews 2023 data
 
 Source: [McAuley Lab official dataset page](https://amazon-reviews-2023.github.io/). Download matching `review` and `meta` JSONL.GZ files from the same category. The planned target is **Electronics**, but it has tens of millions of reviews; begin with a small sample or a smaller category for laptop iteration. The data provider's terms govern use and redistribution. Raw datasets and trained artifacts are excluded from Git.
@@ -99,7 +127,7 @@ python -m recommenda train --data data/amazon --artifacts artifacts/amazon --fac
 python -m recommenda serve --artifacts artifacts/amazon
 ```
 
-A hard event cap stops the file scan early: this can bias the sample by file ordering. For a more defensible benchmark, remove `--max-events` and lower the user fraction as needed; it scans the whole review file and retains sampled users' histories. Metadata loading scans the file and keeps matching product IDs. Adjust based on measured memory and runtime. An overly sparse sample may not yield enough validation pairs; the ranker then explicitly falls back to the weighted hybrid.
+A hard event cap stops the file scan early: this can bias the sample by file ordering. For a more defensible benchmark, remove `--max-events` and lower the user fraction as needed; it scans the whole review file and retains sampled users' histories. Metadata loading scans the file and keeps matching product IDs. Adjust based on measured memory and runtime. An overly sparse sample may not yield enough validation pairs; the selector explicitly retains the popularity baseline if the validation evidence is insufficient.
 
 For an automated real Amazon benchmark with a smaller full category:
 
@@ -111,7 +139,7 @@ python -m recommenda serve --artifacts data/amazon-release/artifacts
 
 The script records both official compressed-file hashes, category and sampling settings, then exports only aggregate metrics. Digital Music is a tractable Amazon category, **not Electronics**; review data is often sparse and a high cold-start share is expected. Electronics is also supported but its full raw download and training footprint are much larger. The separate Amazon benchmark workflow runs only automatically on public repositories when its workflow file or ranking implementation changes.
 
-### Verified Amazon Digital Music results
+### Verified Amazon Digital Music results (pre-optimization release)
 
 [Final measured report](docs/amazon-digital-music-benchmark.json) · [Amazon benchmark workflow](https://github.com/Omkar-Bhoir496/recommenda/actions/runs/51913851356)
 
@@ -153,7 +181,7 @@ Amazon citation: Hou et al., *Bridging Language and Items for Retrieval and Reco
 1. Validate schemas, deduplicate user/item pairs using the first chronological event, and normalize timestamps.
 2. Split globally into train, validation and test by unique timestamp quantiles, without splitting tied timestamps. Actual event proportions may differ. By default, each retriever sees only catalog items observed before its cutoff; `--catalog-policy static` is an explicit alternative when a timestamped catalog is known.
 3. Treat ratings at least 4 as positive implicit interactions; low-rated items remain in seen history. Missing interaction ≠ dislike.
-4. Fit retrieval on train only. Build candidate query groups from validation history, train on 75% of those groups, compare weighted hybrid, pairwise and gradient-boosted ranking (optionally LambdaMART) on the other 25%, and select by NDCG@K. Refit the selected learned ranker on all available validation groups. Do not inject held-out positives into the candidate pool.
+4. Fit retrieval on train only. Build candidate query groups from validation history, train on 75% of those groups, compare popularity, weighted hybrid, pairwise and gradient-boosted ranking (optionally LambdaMART), plus popularity-prior blends, on the other 25%, and select by NDCG@K. Refit the selected learned ranker on all available validation groups. Do not inject held-out positives into the candidate pool.
 5. Refit retrievers on train + validation for test serving. The selection and ranker weights are frozen. Evaluate future test positives not present in history.
 6. Measure **Precision@K, Recall@K, NDCG@K, MAP@K, Hit Rate@K, catalog coverage and candidate recall** over full eligible catalogs. Report cold/warm segments, target catalog coverage, recall including unavailable targets for evaluated users, novelty, category diversity, paired bootstrap NDCG change, and p50/p95 computation latency.
 

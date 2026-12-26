@@ -34,12 +34,13 @@ def _scale(values):
     return values / maximum if maximum > 0 else values
 
 
-def _top(scores, allowed, k):
-    """Deterministic top-k; index breaks score ties."""
+def _top(scores, allowed, k, popularity=None):
+    """Deterministic top-k; prefer popular items when personalized scores tie."""
     ids = np.flatnonzero(allowed)
     if not len(ids):
         return ids
-    return ids[np.lexsort((ids, -scores[ids]))[:k]]
+    keys = (ids, -scores[ids]) if popularity is None else (ids, -popularity[ids], -scores[ids])
+    return ids[np.lexsort(keys)[:k]]
 
 
 class Engine:
@@ -123,7 +124,13 @@ class Engine:
         if not history_size:
             ids = _top(features[:, 0], allowed, cutoff)
         else:
-            lists = [_top(features[:, j], allowed, cutoff) for j in range(4)]
+            pop = features[:, 0]
+            lists = [_top(features[:, j], allowed, cutoff, popularity=pop) for j in range(4)]
+            # Retrieve popular items in the shopper's preferred categories, and
+            # content matches with a popularity prior. Both use history only.
+            for extra in (pop * features[:, 4], pop * features[:, 2]):
+                if np.any(extra[allowed] > 0):
+                    lists.append(_top(extra, allowed & (extra > 0), cutoff, popularity=pop))
             ids = np.unique(np.concatenate(lists))
         return CandidateBatch(ids, features[ids])
 
@@ -135,13 +142,13 @@ class Engine:
             order = _top(f[:, 0], allowed, k)
             batch = self.candidate_batch(f, allowed, size, minimum_k=k)
             return {m: order for m in METHODS}, batch, f
-        orders = {m: _top(f[:, j], allowed, k) for j, m in enumerate(METHODS[:4])}
+        orders = {m: _top(f[:, j], allowed, k, popularity=f[:, 0]) for j, m in enumerate(METHODS[:4])}
         batch = self.candidate_batch(f, allowed, size, minimum_k=k)
         hybrid = batch.features @ WEIGHTS
-        orders["hybrid"] = batch.indices[np.lexsort((batch.indices, -hybrid))[:k]]
+        orders["hybrid"] = batch.indices[np.lexsort((batch.indices, -batch.features[:, 0], -hybrid))[:k]]
         # Ranker receives only the union of retrieved candidates.
         learned = self.ranker.score(batch.features) if self.ranker else hybrid
-        orders["ranked"] = batch.indices[np.lexsort((batch.indices, -learned))[:k]]
+        orders["ranked"] = batch.indices[np.lexsort((batch.indices, -batch.features[:, 0], -learned))[:k]]
         return orders, batch, f
 
     def recommend(self, user_id, k=10, method="ranked", liked=(), hidden=()):
@@ -153,18 +160,18 @@ class Engine:
         if not size or method == "popularity":
             order = _top(f[:, 0], allowed, k)
         elif method in METHODS[1:4]:
-            order = _top(f[:, METHODS.index(method)], allowed, k)
+            order = _top(f[:, METHODS.index(method)], allowed, k, popularity=f[:, 0])
         else:
             batch = self.candidate_batch(f, allowed, size, minimum_k=k)
             score = (self.ranker.score(batch.features) if method == "ranked" and self.ranker else batch.features @ WEIGHTS)
-            order = batch.indices[np.lexsort((batch.indices, -score))[:k]]
+            order = batch.indices[np.lexsort((batch.indices, -batch.features[:, 0], -score))[:k]]
         history, _ = self.history(user_id, liked, hidden)
         result = []
         for rank, idx in enumerate(order, 1):
             scores = f[idx]
             if not len(history):
                 reason = "Popular with other shoppers"
-            elif method == "popularity":
+            elif method == "popularity" or (method == "ranked" and getattr(self.ranker, "is_popularity", False)):
                 reason = "Popular with other shoppers"
             elif not np.any(scores[1:5]):
                 reason = "Limited personalized evidence; eligible catalog item"

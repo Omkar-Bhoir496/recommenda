@@ -21,7 +21,7 @@ class Query:
     indices: np.ndarray
 
 
-def make_queries(engine, targets, seed=42, max_users=1200):
+def make_queries(engine, targets, seed=42, max_users=1200, minimum_k=0):
     rng = np.random.default_rng(seed)
     # A cold-start user cannot supply personalized validation features.
     # Filter using the training history and availability before applying
@@ -41,7 +41,7 @@ def make_queries(engine, targets, seed=42, max_users=1200):
         f, allowed, size = engine.feature_matrix(u)
         if not size:
             continue
-        batch = engine.candidate_batch(f, allowed, size)
+        batch = engine.candidate_batch(f, allowed, size, minimum_k=minimum_k)
         relevant = {engine.item_index[i] for i in targets[u] if i in engine.item_index}
         if not relevant:
             continue
@@ -133,11 +133,34 @@ class LambdaMARTRanker:
         return self.model.predict(f) if len(f) else np.array([])
 
 
+class PopularityRanker:
+    """Conservative baseline; selection may prefer it on sparse data."""
+    is_popularity = True
+
+    def score(self, features):
+        return features[:, 0]
+
+
+class PopularityBlend:
+    """Blend within-query normalized learned scores with a popularity prior."""
+    def __init__(self, base, popularity_weight):
+        self.base = base
+        self.popularity_weight = popularity_weight
+
+    def score(self, features):
+        if not len(features):
+            return np.array([])
+        scores = np.asarray(self.base.score(features), dtype=float)
+        span = scores.max() - scores.min()
+        normalized = (scores - scores.min()) / span if span > 0 else np.zeros(len(scores))
+        return self.popularity_weight * features[:, 0] + (1 - self.popularity_weight) * normalized
+
+
 def _ndcg(queries, ranker, k):
     vals=[]
     for q in queries:
         scores = ranker.score(q.features) if ranker else q.features @ WEIGHTS
-        order = np.lexsort((q.indices,-scores))[:k]
+        order = np.lexsort((q.indices, -q.features[:, 0], -scores))[:k]
         # IDCG includes retrievable *and unretrieved* eligible validation positives.
         dcg = (q.labels[order] / np.log2(np.arange(2,len(order)+2))).sum()
         idcg = np.sum(1 / np.log2(np.arange(2,min(q.relevant_count,k)+2)))
@@ -146,37 +169,50 @@ def _ndcg(queries, ranker, k):
 
 
 def select_ranker(engine, targets, seed=42, max_users=1200, k=10, use_lambdamart=False):
-    queries = make_queries(engine, targets, seed, max_users)
+    queries = make_queries(engine, targets, seed, max_users, minimum_k=k)
     rng = np.random.default_rng(seed)
     order = rng.permutation(len(queries))
     if len(queries) < 8:
-        try:
-            ranker=LinearPairwise(seed).fit(queries)
-            return ranker, {"status":"trained", "selected":"pairwise", "selection":"too_few_validation_queries",
-                            "fit_queries":len(queries),"selection_queries":0,"pairs":ranker.pair_count,
-                            "feature_weights":dict(zip(FEATURES,ranker.model.coef_[0].tolist()))}
-        except NotFittedError:
-            return None, {"status":"hybrid_fallback_no_validation_pairs","selected":"hybrid","pairs":0,
-                          "fit_queries":len(queries),"selection_queries":0,"validation_ndcg":{}}
+        return PopularityRanker(), {"status":"popularity_fallback_insufficient_validation",
+                                    "selected":"popularity","pairs":0,
+                                    "selection":"too_few_validation_queries",
+                                    "fit_queries":len(queries),"selection_queries":0,
+                                    "validation_ndcg":{}}
     n_hold = max(2,int(len(queries)*.25))
     hold = [queries[i] for i in order[:n_hold]]
     fitting = [queries[i] for i in order[n_hold:]]
     factories = {"pairwise":LinearPairwise, "boosted":BoostedRanker}
     if use_lambdamart:
         factories["lambdamart"] = LambdaMARTRanker
-    scores={"hybrid":_ndcg(hold,None,k)}
+    # Put the simplest baseline first so it wins exact score ties.
+    scores={"popularity":_ndcg(hold,PopularityRanker(),k), "hybrid":_ndcg(hold,None,k)}
+    blend_weights = (.5, .8)
+    blend_specs = {}
     skipped={}
     candidate_positive_groups = sum(bool(q.labels.any()) for q in queries)
     for name, factory in factories.items():
         try:
             fitted = factory(seed).fit(fitting)
             scores[name] = _ndcg(hold,fitted,k)
+            for weight in blend_weights:
+                blend_name = f"{name}_pop{int(weight * 100)}"
+                scores[blend_name] = _ndcg(hold,PopularityBlend(fitted,weight),k)
+                blend_specs[blend_name] = (name, weight)
         except (NotFittedError, ImportError) as exc:
             skipped[name] = str(exc)
-    # Choose using the validation subset, never test results. Hybrid wins ties.
+    # Choose only on validation. Refit the selected learned model, if any.
     chosen = max(scores,key=scores.get)
-    ranker = factories[chosen](seed).fit(queries) if chosen!="hybrid" else None
-    meta={"status":"trained" if ranker else "hybrid_selected_on_validation", "selected":chosen,
+    if chosen == "popularity":
+        ranker = PopularityRanker()
+    elif chosen == "hybrid":
+        ranker = None
+    elif chosen in blend_specs:
+        name, weight = blend_specs[chosen]
+        ranker = PopularityBlend(factories[name](seed).fit(queries), weight)
+    else:
+        ranker = factories[chosen](seed).fit(queries)
+    meta={"status":"popularity_selected_on_validation" if chosen=="popularity" else
+          "trained" if ranker else "hybrid_selected_on_validation", "selected":chosen,
           "selection":"held-out validation query groups; refit winner on all validation queries",
           "fit_queries":len(fitting),"selection_queries":len(hold),"refit_queries":len(queries),
           "validation_ndcg":{key:round(val,6) for key,val in scores.items()},
@@ -184,6 +220,10 @@ def select_ranker(engine, targets, seed=42, max_users=1200, k=10, use_lambdamart
           "validation_queries_with_retrieved_positives":candidate_positive_groups,
           "selection_queries_with_retrieved_positives":sum(bool(q.labels.any()) for q in hold),
           "sampling":"warm users with at least one available target, sampled before feature computation"}
+    if isinstance(ranker,PopularityBlend):
+        meta["popularity_weight"] = ranker.popularity_weight
+        meta["base_ranker"] = blend_specs[chosen][0]
+        meta["pairs"] = getattr(ranker.base, "pair_count", 0)
     if isinstance(ranker,LinearPairwise):
         meta["feature_weights"]=dict(zip(FEATURES,ranker.model.coef_[0].tolist()))
     return ranker, meta

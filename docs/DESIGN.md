@@ -13,7 +13,7 @@ Let R be a sparse user-item matrix whose positive entries have confidence 1 + (r
 - **Latent factors:** truncated SVD approximates R by UΣVᵀ. The normalized rows of V represent items. Score cosine similarity to the mean history vector. This is a latent retrieval baseline, not an ALS or BPR implementation.
 - **Category affinity:** fraction of positive history that matches the item's category, useful for cold items.
 
-Generate top C by each retriever. Union the four sets (at most 4C distinct candidates). The weighted hybrid uses fixed, documented coefficients; the learned ranker instead scores feature differences. Exclude seen items and explicitly hidden or liked products from eligibility. A new shopper without history uses popularity.
+Generate top C by each retriever. Union the four sets and up to two additional lists of category-affinity × popularity and content-similarity × popularity (at most 6C distinct candidates). Zero/tied personalized scores break ties by popularity rather than arbitrary item ID. The weighted hybrid uses fixed, documented coefficients; the learned ranker instead scores feature differences. Exclude seen items and explicitly hidden or liked products from eligibility. A new shopper without history uses popularity.
 
 ## Pairwise learning
 For each validation user, obtain the candidates from the frozen training-history retriever. Among those candidates, let x+ be a held-out positive and x− a sampled item with no observed validation positive. Fit no-intercept logistic regression to (x+ − x−, 1) and its negation with label 0. At inference, score s(x) = wᵀx. Then s(x+) − s(x−) estimates ordering preference. Because differences within a user cancel user-constant features, history-size has no learned effect in this linear model. A nonlinear ranker with interactions could explicitly model user activity.
@@ -57,13 +57,9 @@ positive purchase. Amazon metadata remains an at-collection-time snapshot; the
 first interaction is a conservative availability proxy, not an actual listing date.
 
 The ranker selector builds complete retrieved query groups from validation only.
-It samples users with a positive historical profile and at least one available future target before applying its compute cap. It holds out 25% of those validation user groups, assesses hybrid, query-weighted
+It samples users with a positive historical profile and at least one available future target before applying its compute cap. It holds out 25% of those validation user groups, assesses popularity, hybrid, query-weighted
 pairwise linear, query-weighted gradient-boosted classification, and optionally
-LightGBM LambdaMART. It chooses by held-out validation NDCG and refits the
-selected learned ranker on all validation groups. A hybrid winner is legitimate:
-we do not preferentially claim a learned model when it performs worse on
-validation. Few valid query groups trigger an explicit fallback or pairwise fit
-without a meaningful selection result.
+LightGBM LambdaMART. It also tests 50% and 80% popularity-prior blends with each learned model, normalizing learned scores within each query. It chooses by held-out validation NDCG and refits the selected learned ranker on all validation groups. Popularity wins exact ties; a popularity or hybrid winner is legitimate. Few valid query groups trigger an explicit popularity fallback without claiming a meaningful validation selection.
 
 Coverage and novelty: novelty is computed as mean negative log2 smoothed
 training item popularity; category diversity is the number of distinct
