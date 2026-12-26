@@ -19,5 +19,5 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-      - run: python -m pip install ".[dev]"
+      - run: python -m pip install ".[dev,hf]"
       - run: python -m unittest discover -s tests -v

@@ -48,7 +48,7 @@ flowchart TD
 
 | Component | Implementation |
 |---|---|
-| Ingestion | Amazon Reviews 2023 JSONL and JSONL.GZ, deterministic whole-user sampling |
+| Ingestion | Amazon Reviews 2023 JSONL, JSONL.GZ and optional resumable Hugging Face Parquet streaming, deterministic whole-user sampling |
 | Popularity | Log-transformed count of positive interactions |
 | Collaborative | Sparse normalized user vectors for item-to-profile similarity |
 | Content | TF-IDF unigram/bigram cosine similarity across titles, categories, descriptions |
@@ -58,8 +58,34 @@ flowchart TD
 | Cold start | Popularity backfill for users with no positive history; content for metadata-only items |
 | Inference | FastAPI, feedback-aware bounded LRU cache, SQLite preferences, aggregate latency and cache telemetry |
 | MLOps | Reproducible seed, data fingerprints, versioned model + JSON report, atomic latest pointer |
-| Quality checks | 21 local unit/integration tests, CI, separate browser/container/full-data verification |
+| Quality checks | 22 local unit/integration tests, CI, separate browser/container/full-data verification |
 | Packaging | Python package, Dockerfile and Compose configuration |
+
+## Stream Amazon Electronics without downloading the raw archives
+
+The [official Hugging Face dataset mirror](https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023) stores reviews and metadata in Parquet shards. The optional streaming adapter uses range requests and reads only the necessary columns, saving sampled interactions and matching product metadata locally. It does not intentionally download or retain full raw archives. Python 3.11/3.12 and a CPU are sufficient; actual network transfer, time and memory depend on the data and connection.
+
+In PowerShell, from the repository root (create the virtual environment only if needed):
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[hf,rank]"
+.\.venv\Scripts\python.exe -m recommenda ingest-hf --category Electronics --review-shards 2 --user-fraction 0.02 --data data/electronics-hf-pilot
+.\.venv\Scripts\python.exe -m recommenda train --data data/electronics-hf-pilot --artifacts artifacts/electronics-hf-pilot --factors 24 --candidate-k 80 --max-eval-users 500 --max-rank-users 500 --lambdamart
+.\.venv\Scripts\python.exe -m recommenda serve --artifacts artifacts/electronics-hf-pilot
+```
+
+Open http://127.0.0.1:8000. The pilot scans two seed-selected review shards and retains approximately 2% of their users. All matching catalog titles, categories and prices are retained; lean mode omits image URLs and long descriptions to reduce transfer. Metadata shards still need scanning. Running the same ingestion command again resumes completed shards (for an unchanged source revision and options). Pin the full revision SHA printed by the command with `--revision SHA` if necessary. This pilot may miss parts of user histories and is not a full-category benchmark.
+
+After the pilot works, run a more defensible whole-category user sample:
+
+```powershell
+.\.venv\Scripts\python.exe -m recommenda ingest-hf --category Electronics --user-fraction 0.003 --data data/electronics-hf
+.\.venv\Scripts\python.exe -m recommenda train --data data/electronics-hf --artifacts artifacts/electronics-hf --factors 24 --candidate-k 80 --max-eval-users 500 --max-rank-users 500 --lambdamart
+.\.venv\Scripts\python.exe -m recommenda serve --artifacts artifacts/electronics-hf
+```
+
+This scans all review shards while retaining about 0.3% of users (not exactly 0.3% of interactions). It can take substantially longer, but retains each sampled user's in-category history. Use `--metadata-mode rich` if descriptions/features and images are needed; this increases transfer. All normal ranking algorithms are unchanged. Use a matching category name for another Amazon category and a new output directory. Provenance, scope, matched item count and selected shards are recorded in `source.json`; checkpoint data stays in the ignored `data/` directory.
 
 ## Train on real Amazon Reviews 2023 data
 

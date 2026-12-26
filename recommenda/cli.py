@@ -35,6 +35,14 @@ def main():
     ingest.add_argument("--data", default=Path("data/prepared"), type=Path)
     ingest.add_argument("--user-fraction", type=float, default=1.)
     ingest.add_argument("--max-events", type=int)
+    hf = sub.add_parser("ingest-hf", help="Stream projected Amazon Parquet columns from Hugging Face")
+    hf.add_argument("--category", default="Electronics")
+    hf.add_argument("--data", type=Path, default=Path("data/electronics-hf"))
+    hf.add_argument("--user-fraction",type=float,default=.003)
+    hf.add_argument("--review-shards",type=int,help="Seeded review-shard subset for a quicker pilot; omit for full scan")
+    hf.add_argument("--seed",type=int,default=42)
+    hf.add_argument("--metadata-mode",choices=["lean","rich"],default="lean")
+    hf.add_argument("--revision",default="main")
     retail = sub.add_parser("ingest-retail", help="Import an official UCI Online Retail XLSX/CSV")
     retail.add_argument("--input", required=True, type=Path)
     retail.add_argument("--data", default=Path("data/retail"), type=Path)
@@ -48,6 +56,10 @@ def main():
     if args.command == "ingest-amazon":
         ingest_amazon(args.reviews, args.metadata, args.data, args.user_fraction, args.max_events)
         print(f"Prepared data in {args.data}")
+    elif args.command == "ingest-hf":
+        from .hf_ingest import ingest_hf
+        ingest_hf(args.category,args.data,user_fraction=args.user_fraction,review_shards=args.review_shards,
+                  seed=args.seed,metadata_mode=args.metadata_mode,revision=args.revision)
     elif args.command == "ingest-retail":
         ingest_retail(args.input, args.data, args.user_fraction, source_note=args.source_note)
         print(f"Prepared UCI retail data in {args.data}")

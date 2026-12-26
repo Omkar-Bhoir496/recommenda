@@ -20,6 +20,7 @@ dependencies = [
 dev = ["httpx>=0.27,<1"]
 retail = ["openpyxl>=3.1,<4"]
 rank = ["lightgbm>=4.3,<5"]
+hf = ["huggingface-hub>=0.26,<2", "pyarrow>=17,<29"]
 [project.scripts]
 recommenda = "recommenda.cli:main"
 [tool.setuptools.packages.find]
