@@ -1,0 +1,187 @@
+{
+  "k": 10,
+  "eligible_users": 279,
+  "evaluated_users": 279,
+  "out_of_catalog_positives_all_users": 0,
+  "candidate_recall": 0.966296,
+  "latency_ms_all_methods": {
+    "p50": 1.76,
+    "p95": 2.056
+  },
+  "models": {
+    "popularity": {
+      "precision": 0.025448,
+      "recall": 0.050584,
+      "ndcg": 0.038094,
+      "map": 0.015528,
+      "hit_rate": 0.225806,
+      "catalog_coverage": 0.041667
+    },
+    "collaborative": {
+      "precision": 0.122222,
+      "recall": 0.246041,
+      "ndcg": 0.191743,
+      "map": 0.098406,
+      "hit_rate": 0.670251,
+      "catalog_coverage": 0.805556
+    },
+    "content": {
+      "precision": 0.1,
+      "recall": 0.200511,
+      "ndcg": 0.140749,
+      "map": 0.06403,
+      "hit_rate": 0.641577,
+      "catalog_coverage": 0.977778
+    },
+    "factorization": {
+      "precision": 0.092473,
+      "recall": 0.17467,
+      "ndcg": 0.136043,
+      "map": 0.065131,
+      "hit_rate": 0.530466,
+      "catalog_coverage": 0.986111
+    },
+    "hybrid": {
+      "precision": 0.113262,
+      "recall": 0.217845,
+      "ndcg": 0.16905,
+      "map": 0.085032,
+      "hit_rate": 0.616487,
+      "catalog_coverage": 0.963889
+    },
+    "ranked": {
+      "precision": 0.129749,
+      "recall": 0.264314,
+      "ndcg": 0.209138,
+      "map": 0.108718,
+      "hit_rate": 0.72043,
+      "catalog_coverage": 0.719444
+    }
+  },
+  "segments": {
+    "cold": {
+      "users": 0,
+      "models": {
+        "popularity": {},
+        "collaborative": {},
+        "content": {},
+        "factorization": {},
+        "hybrid": {},
+        "ranked": {}
+      }
+    },
+    "warm": {
+      "users": 279,
+      "models": {
+        "popularity": {
+          "precision": 0.025448,
+          "recall": 0.050584,
+          "ndcg": 0.038094,
+          "map": 0.015528,
+          "hit_rate": 0.225806
+        },
+        "collaborative": {
+          "precision": 0.122222,
+          "recall": 0.246041,
+          "ndcg": 0.191743,
+          "map": 0.098406,
+          "hit_rate": 0.670251
+        },
+        "content": {
+          "precision": 0.1,
+          "recall": 0.200511,
+          "ndcg": 0.140749,
+          "map": 0.06403,
+          "hit_rate": 0.641577
+        },
+        "factorization": {
+          "precision": 0.092473,
+          "recall": 0.17467,
+          "ndcg": 0.136043,
+          "map": 0.065131,
+          "hit_rate": 0.530466
+        },
+        "hybrid": {
+          "precision": 0.113262,
+          "recall": 0.217845,
+          "ndcg": 0.16905,
+          "map": 0.085032,
+          "hit_rate": 0.616487
+        },
+        "ranked": {
+          "precision": 0.129749,
+          "recall": 0.264314,
+          "ndcg": 0.209138,
+          "map": 0.108718,
+          "hit_rate": 0.72043
+        }
+      }
+    }
+  },
+  "dataset": {
+    "source": {
+      "kind": "synthetic_demo",
+      "seed": 42,
+      "warning": "Synthetic fixture; not real-market performance"
+    },
+    "events": 7665,
+    "users": 420,
+    "items": 360,
+    "positive_events": 6929,
+    "density": 0.050694444444444445,
+    "rating_distribution": {
+      "2": 237,
+      "3": 499,
+      "4": 2457,
+      "5": 4472
+    },
+    "category_distribution": {
+      "Audio": 45,
+      "Computing": 45,
+      "Photography": 45,
+      "Smart home": 45,
+      "Gaming": 45,
+      "Travel tech": 45,
+      "Office": 45,
+      "Fitness tech": 45
+    },
+    "fingerprints": {
+      "events.csv": "0dfbd7af9bd62fdd87cc316f27f3b60666e2aee3416d76253cbf6ac734cf8904",
+      "items.csv": "612505490f0d54a33a9bba66b1a31b63cfb85faad29d63e59f5ff6b63ee5a24f"
+    }
+  },
+  "split": {
+    "validation_start": 1679011258,
+    "test_start": 1680393895,
+    "train_events": 4982,
+    "validation_events": 1150,
+    "test_events": 1533
+  },
+  "ranker": {
+    "status": "trained",
+    "pairs": 7960,
+    "feature_weights": {
+      "popularity": 1.165944586483714,
+      "collaborative": 1.4718702515494277,
+      "content": 1.012122009358763,
+      "factorization": -0.6689697700106956,
+      "category_affinity": 3.760213599177964,
+      "history_size": 0.0
+    }
+  },
+  "config": {
+    "seed": 42,
+    "factors": 32,
+    "candidate_k": 80,
+    "threshold": 4.0,
+    "k": 10,
+    "max_eval_users": 1000,
+    "max_rank_users": 1200
+  },
+  "model_version": "9e5f9efd99e8",
+  "created_utc": "2026-12-26T06:39:25.549983+00:00",
+  "runtime": {
+    "python": "3.12.16",
+    "scikit_learn": "1.8.0"
+  }
+}
